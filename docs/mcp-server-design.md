@@ -14,7 +14,7 @@ It had to be:
 - explained to people, on an Agents tab between Map and About;
 - built on a standard-library MCP package that imports nothing from Floodwatch. Another project can copy it whole.
 
-Left out of this version: pictures such as charts and map snapshots, which wait until it is clear whether a remote connector's images reach Claude's phone app and until there is a way to draw them on Linux without a heavy dependency; MCP resources, prompts, subscriptions, tasks, sampling, elicitation, server-sent event streams, and sessions; authentication of any kind; and publishing to the MCP Registry.
+Left out of this version: pictures such as charts and map snapshots, which wait until there is a way to draw them on Linux without a heavy dependency ([#45](https://github.com/aallan/floodwatch/issues/45)); MCP resources, prompts, subscriptions, tasks, sampling, elicitation, server-sent event streams, and sessions; authentication of any kind; and publishing to the MCP Registry.
 
 ## What it must never do
 
