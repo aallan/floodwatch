@@ -956,9 +956,16 @@ const FloodMap = (() => {
     const padTL = [beside ? r.right - box.left + 12 : 16, 16];
     const padBR = [16, !beside && r ? box.bottom - r.top + 12 : 16];
     map.fitBounds(CATCHMENT_BOUNDS, { paddingTopLeft: padTL, paddingBottomRight: padBR, animate: false });
-    // On a phone the whole catchment only fits at zoom 9, where the gauges
-    // crowd together; zoom 10 on the Taw reads better, with the edges just off.
-    if (map.getZoom() < 10) map.setView(L.latLngBounds(CATCHMENT_BOUNDS).getCenter(), 10, { animate: false });
+    // Where the whole catchment only fits at zoom 9 (on a phone, or a short
+    // window), the gauges crowd together; zoom 10 on the Taw reads better,
+    // with the edges just off. Where the legend stands open down the left
+    // side, centre it in the part of the map the legend leaves clear, or its
+    // western end sits behind the legend; a phone's folded legend is too
+    // small to matter.
+    if (map.getZoom() < 10) {
+      map.setView(L.latLngBounds(CATCHMENT_BOUNDS).getCenter(), 10, { animate: false });
+      if (beside && r.height > box.height / 2) map.panBy([(padBR[0] - padTL[0]) / 2, 0], { animate: false });
+    }
   }
 
   function resize() {
