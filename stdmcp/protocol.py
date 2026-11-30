@@ -141,7 +141,10 @@ def _call_tool(app: App, params: dict) -> dict:
         return _text_result(str(e), True)
     try:
         result = tool.handler(**arguments)
-        text = json.dumps(result, ensure_ascii=False)
+        if not isinstance(result, dict):
+            raise TypeError(f"returned {type(result).__name__}; structuredContent must be an object")
+        # JSON has no NaN or infinity; allow_nan=False refuses them rather than writing invalid JSON.
+        text = json.dumps(result, ensure_ascii=False, allow_nan=False)
     except ToolError as e:
         return _text_result(str(e), True)
     except Exception:

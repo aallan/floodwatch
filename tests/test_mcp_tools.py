@@ -225,6 +225,10 @@ class ToolTests(unittest.TestCase):
         self.assertEqual([s["id"] for s in r["stations"]], ["50140"])
         self.assertEqual(r["counts"]["rising"], 1)
 
+    def test_a_gauge_of_another_kind_is_named(self):
+        self.assertEqual(self.error("conditions", station_id="50140", kind="rain"),
+                         "50140 is a river level gauge, not a rain gauge. Ask without kind, or with kind level.")
+
     def test_unknown_station(self):
         msg = "No gauge with ID nope. list_stations gives the IDs."
         self.assertEqual(self.error("conditions", station_id="nope"), msg)
@@ -430,6 +434,12 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(r["report"]["published"], "2026-11-20T15:24:16+00:00")
         self.assertEqual([s["stage"] for s in r["stages"]], ["Severe drought", "Drought"])
         self.assertEqual(r["hosepipe_bans"], ["South West Water – whole company area, excluding Bournemouth"])
+
+    def test_drought_date_as_written_when_it_does_not_parse(self):
+        json_ = self.site.json
+        self.site.json = lambda path: ({**json_(path), "report": {**json_(path)["report"], "published": "20 November 2026"}}
+                                       if path == "/data/drought.json" else json_(path))
+        self.assertEqual(self.call("drought")["report"]["published"], "20 November 2026")
 
     def test_power_cuts(self):
         r = self.call("power_cuts")

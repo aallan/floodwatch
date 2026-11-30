@@ -16,7 +16,7 @@ A request goes through the limits before the protocol, and the protocol before a
 
 ```mermaid
 flowchart TD
-  conn{"A connection free?<br/>24 at most"} -- "no" --> closed["Closed before a thread starts"]
+  conn{"A connection free?<br/>24 at most"} -- "no" --> closed["503 and closed,<br/>before a thread starts"]
   conn -- "yes" --> rate{"Within the rate limits?"}
   rate -- "no" --> r429["429, with Retry-After"]
   rate -- "yes" --> path{"Which path?"}
@@ -74,20 +74,20 @@ curl -s http://127.0.0.1:8080/mcp \
 
 ## Options
 
-`serve(app, host, port, *, catalog_identifier, limits=Limits(), origin_ok=any_https_origin, trust_forwarded=False)`. `make_server` takes the same arguments and returns the server without running it.
+`serve(app, host, port, *, catalog_identifier, limits=Limits(), origin_ok=any_https_origin, trust_forwarded=False)`. `make_server` takes the same arguments, and `clock`, the rate limiter's clock, which tests can replace; it returns the server without running it.
 
 - `origin_ok` is called with the `Origin` header value. The default accepts any `https` origin; a request without `Origin` is accepted; `null` and other schemes get a 403.
-- `trust_forwarded`: when true and the peer is on loopback (a proxy on the same machine), the client is the last `X-Forwarded-For` entry, provided it is a valid IP address without an IPv6 scope ID. Otherwise the peer address is used. Rate limits and logs use this address.
+- `trust_forwarded`: when true and the peer is on loopback (a proxy on the same machine), the client is the last `X-Forwarded-For` entry, provided it is a valid IP address without an IPv6 scope ID. Otherwise the peer address is used. Logs show this address; rate limits count an IPv6 address by its /64.
 - `App.max_result_chars` (default 100,000): a larger result becomes an `isError` result.
 
 ### Limits
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `max_connections` | 24 | Connections open at once, each with its own thread; beyond this a connection is closed before a thread starts. Keep it above `max_in_flight` and below any limit on the process's threads |
+| `max_connections` | 24 | Connections open at once, each with its own thread; beyond this a connection is answered with a 503 and `Retry-After: 1` and closed before a thread starts. Keep it above `max_in_flight` and below any limit on the process's threads |
 | `max_body` | 65,536 | Largest request body in bytes; a `Content-Length` is required (413 otherwise) |
 | `max_in_flight` | 8 | Requests being dispatched at once; more get 503 |
-| `per_client` | `(300, 60)` | Per client address: requests per minute, burst size |
+| `per_client` | `(300, 60)` | Per client: requests per minute, burst size. A client is its IPv4 address, or its IPv6 /64, since one host is often given a whole /64 |
 | `overall` | `(600, 120)` | All clients together: requests per minute, burst size |
 
 Rate-limited requests get 429 with `Retry-After`. Reading a request body is cut off after 10 seconds (408).

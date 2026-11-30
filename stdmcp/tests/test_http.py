@@ -1,6 +1,7 @@
 """The HTTP transport, against real servers on port 0."""
 
 import http.client
+import io
 import json
 import socket
 import threading
@@ -10,7 +11,7 @@ from unittest import mock
 
 import stdmcp.http
 from stdmcp import App, Limits, Tool, ToolError, any_https_origin, make_server
-from stdmcp.http import client_address
+from stdmcp.http import client_address, rate_key
 
 SCHEMA = {
     "type": "object",
@@ -55,6 +56,7 @@ JSON = {"Content-Type": "application/json"}
 class ServerTest(unittest.TestCase):
     limits = Limits()
     trust_forwarded = True
+    clock = staticmethod(time.monotonic)
 
     def setUp(self):
         self.gate = Gate()
@@ -63,7 +65,7 @@ class ServerTest(unittest.TestCase):
         self.log = patcher.start()
         self.addCleanup(patcher.stop)
         self.httpd = make_server(_app(self.gate), "127.0.0.1", 0, catalog_identifier="urn:air:example.org:mcp:test",
-                                 limits=self.limits, trust_forwarded=self.trust_forwarded)
+                                 limits=self.limits, trust_forwarded=self.trust_forwarded, clock=self.clock)
         threading.Thread(target=self.httpd.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
@@ -368,6 +370,31 @@ class Concurrency(ServerTest):
 class Connections(ServerTest):
     limits = Limits(max_in_flight=1, max_connections=2)
 
+    def test_a_refused_request_still_gets_its_503(self):
+        # A proxy sends its request at once, so the server closes with it unread;
+        # the 503 must arrive anyway, not be lost to a reset.
+        started = threading.Semaphore(0)
+        thread = stdmcp.http.Server.process_request_thread
+
+        def spy(server, request, address):
+            started.release()
+            return thread(server, request, address)
+
+        with mock.patch.object(stdmcp.http.Server, "process_request_thread", spy), mock.patch.object(stdmcp.http.log, "warning"):
+            idle = [socket.create_connection(("127.0.0.1", self.port), timeout=5) for _ in range(2)]
+            for _ in idle:
+                self.assertTrue(started.acquire(timeout=5))
+            with socket.create_connection(("127.0.0.1", self.port), timeout=5) as extra:
+                extra.sendall(b"POST /mcp HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}")
+                time.sleep(0.05)  # let the request arrive before the server accepts it
+                answer = b""
+                while chunk := extra.recv(1024):
+                    answer += chunk
+            for s in idle:
+                s.close()
+        self.assertTrue(answer.startswith(b"HTTP/1.0 503 "), answer)
+        self.assertIn(b"\r\nAccess-Control-Allow-Origin: *\r\n", answer)
+
     def test_defaults_sit_between_in_flight_and_the_units_task_limit(self):
         self.assertGreater(Limits().max_connections, Limits().max_in_flight)
         self.assertLess(Limits().max_connections, 32)
@@ -386,10 +413,12 @@ class Connections(ServerTest):
             for _ in idle:
                 self.assertTrue(started.acquire(timeout=5))
             with socket.create_connection(("127.0.0.1", self.port), timeout=5) as extra:
-                try:
-                    self.assertEqual(extra.recv(1), b"")
-                except ConnectionResetError:
-                    pass
+                answer = b""
+                while chunk := extra.recv(1024):
+                    answer += chunk
+            # Told why, so a proxy in front passes on a 503, not a 502.
+            self.assertTrue(answer.startswith(b"HTTP/1.0 503 "), answer)
+            self.assertIn(b"\r\nRetry-After: 1\r\n", answer)
             self.assertFalse(started.acquire(timeout=0.2))
             warned.assert_called_once()
             for s in idle:
@@ -410,6 +439,12 @@ class Connections(ServerTest):
 
 class RateLimits(ServerTest):
     limits = Limits(per_client=(60, 2), overall=(600, 100))
+    clock = staticmethod(lambda: 0.0)  # no tokens come back during a test, however slow the machine
+
+    def test_ipv6_clients_share_a_bucket_per_64(self):
+        for address, status in (("2001:db8::1", 200), ("2001:db8::ffff", 200), ("2001:db8::2", 429), ("2001:db8:0:1::1", 200)):
+            with self.subTest(address=address):
+                self.assertEqual(self.post(_call(), {**JSON, "X-Forwarded-For": address})[0], status)
 
     def test_client_is_the_last_forwarded_address(self):
         self.assertEqual(self.post(_call(), {**JSON, "X-Forwarded-For": "198.51.100.1, 203.0.113.9 "})[0], 200)
@@ -451,6 +486,14 @@ class ClientAddress(unittest.TestCase):
             with self.subTest(value=value[:20]):
                 self.assertEqual(client_address("127.0.0.1", [value], True), "127.0.0.1")
 
+    def test_rate_key_is_the_ipv6_64_or_the_ipv4_address(self):
+        self.assertEqual(rate_key("2001:db8::1"), "2001:db8::/64")
+        self.assertEqual(rate_key("2001:db8::ffff:1"), "2001:db8::/64")
+        self.assertEqual(rate_key("2001:db8:0:1::1"), "2001:db8:0:1::/64")
+        self.assertEqual(rate_key("203.0.113.9"), "203.0.113.9")
+        self.assertEqual(rate_key("::ffff:203.0.113.9"), "203.0.113.9")
+        self.assertEqual(rate_key("not-an-address"), "not-an-address")
+
     def test_make_server_does_not_trust_forwarded_by_default(self):
         httpd = make_server(_app(), "127.0.0.1", 0, catalog_identifier="urn:air:example.org:mcp:test")
         httpd.server_close()
@@ -469,8 +512,36 @@ class JunkForwarded(ServerTest):
         self.assertEqual(list(self.httpd.limiter._clients), ["127.0.0.1"])
 
 
+class LogEscaping(unittest.TestCase):
+    def handler(self, client="127.0.0.1"):
+        h = stdmcp.http.Handler.__new__(stdmcp.http.Handler)
+        h.client, h.client_address = client, ("127.0.0.1", 0)
+        return h
+
+    def logged(self, write):
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            write()
+        line = err.getvalue()
+        self.assertTrue(line.endswith("\n") and line.count("\n") == 1, repr(line))
+        self.assertTrue(line[:-1].isprintable(), repr(line))
+        return line
+
+    def test_fields_are_escaped(self):
+        h = self.handler()
+        line = self.logged(lambda: h.log_message("%s %s %s", "POST", "/mcp", "evil\x1b[2J\nforged line\x07"))
+        # Escaped, whatever the spelling: Python 3.14 also doubles the backslash.
+        self.assertIn("x1b[2J", line)
+        self.assertIn("forged line", line)
+
+    def test_standard_lines_for_malformed_requests_are_escaped(self):
+        h = self.handler(client=None)
+        h.requestline = "GET /a\rX\x1b[2J y z"
+        self.logged(lambda: h.log_request(400))
+
+
 class Untrusted(ServerTest):
     limits = Limits(per_client=(60, 1), overall=(600, 100))
+    clock = staticmethod(lambda: 0.0)
     trust_forwarded = False
 
     def test_forwarded_header_ignored_when_not_trusted(self):
