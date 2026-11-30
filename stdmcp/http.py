@@ -78,6 +78,30 @@ def client_address(peer: str, forwarded: list[str], trust_forwarded: bool) -> st
     return peer
 
 
+def rate_key(address: str) -> str:
+    """The key to rate limit by: an IPv6 client's /64, since one host is commonly
+    given a whole /64 and could otherwise step through it; else the address."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if ip.version == 6 and ip.ipv4_mapped:
+        return str(ip.ipv4_mapped)
+    if ip.version == 6:
+        return str(ipaddress.ip_network(f"{ip}/64", strict=False))
+    return address
+
+
+def _printable(text: str) -> str:
+    """Text for a log line: control characters escaped, so a request cannot forge or hide lines.
+    Python 3.12 escapes them in log_message too, but stdmcp supports earlier releases."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode("ascii") for c in text)
+
+
+# Sent to a connection over the cap, so a proxy in front passes on a 503, not a 502.
+REFUSED = b"HTTP/1.0 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+
+
 def _encode(answer: dict) -> bytes:
     """UTF-8 JSON; escaped ASCII if the answer echoes a lone surrogate, which UTF-8 cannot carry."""
     try:
@@ -112,9 +136,10 @@ def _etag_matches(header: str, etag: str) -> bool:
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, app: App, catalog_identifier: str, limits: Limits, origin_ok, trust_forwarded: bool):
+    def __init__(self, address, app: App, catalog_identifier: str, limits: Limits, origin_ok, trust_forwarded: bool,
+                 clock=time.monotonic):
         self.app, self.limits, self.origin_ok, self.trust_forwarded = app, limits, origin_ok, trust_forwarded
-        self.limiter = Limiter(limits.per_client, limits.overall)
+        self.limiter = Limiter(limits.per_client, limits.overall, clock=clock)
         self.slots = threading.BoundedSemaphore(limits.max_in_flight)
         self.connections = threading.BoundedSemaphore(limits.max_connections)
         self.endpoint = urlsplit(app.url).path
@@ -131,6 +156,12 @@ class Server(ThreadingHTTPServer):
         # clients cannot exhaust the process's threads.
         if not self.connections.acquire(blocking=False):
             log.warning("connection refused: %d already open", self.limits.max_connections)
+            try:
+                # A short answer fits the socket's send buffer, so this never blocks the accepting thread.
+                request.setblocking(False)
+                request.send(REFUSED)
+            except OSError:
+                pass
             self.shutdown_request(request)
             return
         try:
@@ -183,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
             # Errors carry CORS too, so a browser client can read them and Retry-After.
             if self.origin_ok or self.target in self.server.documents:
                 self.cors = RESPONSE_CORS
-            delay = self.server.limiter.check(self.client)
+            delay = self.server.limiter.check(rate_key(self.client))
             if delay > 0:
                 raise _Refuse(429, "Rate limited", SERVER_ERROR, {"Retry-After": str(max(1, math.ceil(delay)))})
             self._route()
@@ -199,8 +230,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send_error(_Refuse(500, "Internal error", SERVER_ERROR))
         finally:
             elapsed = round((time.monotonic() - started) * 1000)
-            path = "?" if self.target is None else self.target[:100]
-            self.log_message("%s %s %s %s %s %dms", self.command, path, self.rpc or "-", self.tool or "-", self.status, elapsed)
+            path = "?" if self.target is None else _printable(self.target[:100])
+            self.log_message("%s %s %s %s %s %dms", _printable(self.command), path, _printable(self.rpc or "-"),
+                             _printable(self.tool or "-"), self.status, elapsed)
 
     def _route(self) -> None:
         if self.target == self.server.endpoint:
@@ -301,13 +333,14 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def make_server(app: App, host: str, port: int, *, catalog_identifier: str, limits: Limits = Limits(),
-                origin_ok=any_https_origin, trust_forwarded: bool = False) -> ThreadingHTTPServer:
+                origin_ok=any_https_origin, trust_forwarded: bool = False, clock=time.monotonic) -> ThreadingHTTPServer:
     """A server for ``app``, not yet running.
 
     With ``trust_forwarded``, a request from a loopback peer (a reverse proxy on
     the same machine) is attributed to the last address in its ``X-Forwarded-For``.
+    ``clock`` is the rate limiter's; tests pass one they control.
     """
-    return Server((host, port), app, catalog_identifier, limits, origin_ok, trust_forwarded)
+    return Server((host, port), app, catalog_identifier, limits, origin_ok, trust_forwarded, clock)
 
 
 def serve(app: App, host: str, port: int, *, catalog_identifier: str, limits: Limits = Limits(),

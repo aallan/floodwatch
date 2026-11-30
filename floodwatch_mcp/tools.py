@@ -107,6 +107,10 @@ def make_tools(site: Site, clock=time.time) -> tuple:
     def conditions(station_id=None, kind=None):
         data = live()
         stations = [station(station_id, data)] if station_id else data["stations"]
+        if station_id and kind and stations[0]["kind"] != kind:
+            actual = stations[0]["kind"]
+            raise ToolError(f"{station_id} is {KIND_NAMES.get(actual, 'a gauge')}, not {KIND_NAMES[kind]}. "
+                            f"Ask without kind, or with kind {actual}.")
         if kind:
             stations = [s for s in stations if s["kind"] == kind]
         out = []
@@ -255,7 +259,10 @@ def make_tools(site: Site, clock=time.time) -> tuple:
         d = site.json("/data/drought.json")
         report = d.get("report")
         if report and report.get("published"):
-            report = {**report, "published": datetime.fromisoformat(report["published"]).astimezone(UK).isoformat()}
+            try:
+                report = {**report, "published": datetime.fromisoformat(report["published"]).astimezone(UK).isoformat()}
+            except ValueError:
+                pass  # GOV.UK's date as written beats no answer
         return {"generated": iso(d["generated"]), "attribution": text.DROUGHT, "report": report,
                 "stages": d.get("stages", []), "hosepipe_bans": d.get("bans", [])}
 

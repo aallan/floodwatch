@@ -16,7 +16,7 @@ A request goes through the limits before the protocol, and the protocol before a
 
 ```mermaid
 flowchart TD
-  conn{"A connection free?<br/>24 at most"} -- "no" --> closed["Closed before a thread starts"]
+  conn{"A connection free?<br/>24 at most"} -- "no" --> closed["503 and closed,<br/>before a thread starts"]
   conn -- "yes" --> rate{"Within the rate limits?"}
   rate -- "no" --> r429["429, with Retry-After"]
   rate -- "yes" --> path{"Which path?"}
@@ -84,10 +84,10 @@ curl -s http://127.0.0.1:8080/mcp \
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `max_connections` | 24 | Connections open at once, each with its own thread; beyond this a connection is closed before a thread starts. Keep it above `max_in_flight` and below any limit on the process's threads |
+| `max_connections` | 24 | Connections open at once, each with its own thread; beyond this a connection is answered with a 503 and `Retry-After: 1` and closed before a thread starts. Keep it above `max_in_flight` and below any limit on the process's threads |
 | `max_body` | 65,536 | Largest request body in bytes; a `Content-Length` is required (413 otherwise) |
 | `max_in_flight` | 8 | Requests being dispatched at once; more get 503 |
-| `per_client` | `(300, 60)` | Per client address: requests per minute, burst size |
+| `per_client` | `(300, 60)` | Per client: requests per minute, burst size. A client is its IPv4 address, or its IPv6 /64, since one host is often given a whole /64 |
 | `overall` | `(600, 120)` | All clients together: requests per minute, burst size |
 
 Rate-limited requests get 429 with `Retry-After`. Reading a request body is cut off after 10 seconds (408).

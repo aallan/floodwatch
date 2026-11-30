@@ -33,6 +33,14 @@ def _unserialisable(station, days):
     return {"stations": {station}}
 
 
+def _not_a_number(station, days):
+    return {"level": float("nan")}
+
+
+def _a_list(station, days):
+    return [station]
+
+
 def _huge(station, days):
     return {"data": "x" * 500}
 
@@ -60,7 +68,7 @@ APP = App(
     instructions="Ask about rivers.",
     url="https://example.org/mcp",
     tools=(_tool("echo", _echo), _tool("refuse", _refuse), _tool("crash", _crash), _tool("huge", _huge), _tool("Afon Tâf", _echo),
-           _tool("odd", _unserialisable)),
+           _tool("odd", _unserialisable), _tool("nan", _not_a_number), _tool("listy", _a_list)),
     max_result_chars=200,
 )
 
@@ -247,7 +255,7 @@ class DiscoverTests(unittest.TestCase):
 class ToolsListTests(unittest.TestCase):
     # server/tools.mdx, "Listing Tools"; schema.ts CacheableResult for the modern extras.
     def test_tools_list(self):
-        names = ["echo", "refuse", "crash", "huge", "Afon Tâf", "odd"]
+        names = ["echo", "refuse", "crash", "huge", "Afon Tâf", "odd", "nan", "listy"]
         status, body = dispatch(APP, *legacy("tools/list"))
         self.assertEqual(status, 200)
         self.assertEqual([t["name"] for t in body["result"]["tools"]], names)
@@ -331,6 +339,15 @@ class ToolsCallTests(unittest.TestCase):
         self.assertEqual(status, 200)
         crashed = "The server couldn't answer that just now."
         self.assertEqual(body["result"], {"content": [{"type": "text", "text": crashed}], "isError": True})
+
+    # JSON has no NaN or infinity, and structuredContent must be an object (server/tools.mdx).
+    def test_results_that_are_not_a_json_object_are_handler_failures(self):
+        crashed = "The server couldn't answer that just now."
+        for name in ("nan", "listy"):
+            with self.subTest(tool=name), self.assertLogs("stdmcp", "ERROR"):
+                status, body = dispatch(APP, *legacy("tools/call", {"name": name, "arguments": {"station": "1"}}))
+                self.assertEqual(status, 200)
+                self.assertEqual(body["result"], {"content": [{"type": "text", "text": crashed}], "isError": True})
 
     # server/tools.mdx, "Security Considerations": servers should limit what they return.
     def test_result_over_the_limit(self):
