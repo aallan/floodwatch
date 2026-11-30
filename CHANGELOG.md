@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - The MCP server's design moves to `docs/mcp-server-design.md`, rewritten as a record of how the server is built and why, and linked from the README. The build plan that sat beside it is gone; it served the build, not readers.
 
 ### Fixed
+- In a short window, such as one with a weather warning banner, the map opened with Barnstaple and the estuary behind the legend: where the catchment only fits a zoom level out, the map stays at the closer zoom and now centres the catchment beside the legend, not in the middle of the whole map.
 - The MCP server counts an IPv6 client's requests by its /64, not its single address, so one host cannot step through its /64 to use the whole budget.
 - A connection over the MCP server's cap is answered with a 503 and `Retry-After` before it closes, so Caddy passes on a 503 rather than a 502.
 - The MCP server escapes control characters in every line it logs, those for malformed requests included, on every Python it supports, not only 3.12 and later.
