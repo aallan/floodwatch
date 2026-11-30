@@ -1,6 +1,7 @@
 """The HTTP transport, against real servers on port 0."""
 
 import http.client
+import io
 import json
 import socket
 import threading
@@ -369,6 +370,31 @@ class Concurrency(ServerTest):
 class Connections(ServerTest):
     limits = Limits(max_in_flight=1, max_connections=2)
 
+    def test_a_refused_request_still_gets_its_503(self):
+        # A proxy sends its request at once, so the server closes with it unread;
+        # the 503 must arrive anyway, not be lost to a reset.
+        started = threading.Semaphore(0)
+        thread = stdmcp.http.Server.process_request_thread
+
+        def spy(server, request, address):
+            started.release()
+            return thread(server, request, address)
+
+        with mock.patch.object(stdmcp.http.Server, "process_request_thread", spy), mock.patch.object(stdmcp.http.log, "warning"):
+            idle = [socket.create_connection(("127.0.0.1", self.port), timeout=5) for _ in range(2)]
+            for _ in idle:
+                self.assertTrue(started.acquire(timeout=5))
+            with socket.create_connection(("127.0.0.1", self.port), timeout=5) as extra:
+                extra.sendall(b"POST /mcp HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}")
+                time.sleep(0.05)  # let the request arrive before the server accepts it
+                answer = b""
+                while chunk := extra.recv(1024):
+                    answer += chunk
+            for s in idle:
+                s.close()
+        self.assertTrue(answer.startswith(b"HTTP/1.0 503 "), answer)
+        self.assertIn(b"\r\nAccess-Control-Allow-Origin: *\r\n", answer)
+
     def test_defaults_sit_between_in_flight_and_the_units_task_limit(self):
         self.assertGreater(Limits().max_connections, Limits().max_in_flight)
         self.assertLess(Limits().max_connections, 32)
@@ -486,17 +512,31 @@ class JunkForwarded(ServerTest):
         self.assertEqual(list(self.httpd.limiter._clients), ["127.0.0.1"])
 
 
-class LogEscaping(ServerTest):
-    def test_log_line_has_no_control_characters(self):
-        self.post({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                   "params": {"name": "evil\x1b[2J\nforged line\x07", "arguments": {}}})
-        self.raw(b"POST /mcp\x1b[2J HTTP/1.1\r\nContent-Length: 0\r\n\r\n")
-        for call in self.log.call_args_list:
-            for arg in call.args[2:]:
-                if isinstance(arg, str):
-                    self.assertTrue(arg.isprintable(), repr(arg))
-        logged = [call.args for call in self.log.call_args_list]
-        self.assertIn("evil\\x1b[2J\\nforged line\\x07", [args[5] for args in logged])
+class LogEscaping(unittest.TestCase):
+    def handler(self, client="127.0.0.1"):
+        h = stdmcp.http.Handler.__new__(stdmcp.http.Handler)
+        h.client, h.client_address = client, ("127.0.0.1", 0)
+        return h
+
+    def logged(self, write):
+        with mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            write()
+        line = err.getvalue()
+        self.assertTrue(line.endswith("\n") and line.count("\n") == 1, repr(line))
+        self.assertTrue(line[:-1].isprintable(), repr(line))
+        return line
+
+    def test_fields_are_escaped(self):
+        h = self.handler()
+        line = self.logged(lambda: h.log_message("%s %s %s", "POST", "/mcp", "evil\x1b[2J\nforged line\x07"))
+        # Escaped, whatever the spelling: Python 3.14 also doubles the backslash.
+        self.assertIn("x1b[2J", line)
+        self.assertIn("forged line", line)
+
+    def test_standard_lines_for_malformed_requests_are_escaped(self):
+        h = self.handler(client=None)
+        h.requestline = "GET /a\rX\x1b[2J y z"
+        self.logged(lambda: h.log_request(400))
 
 
 class Untrusted(ServerTest):

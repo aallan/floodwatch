@@ -99,7 +99,11 @@ def _printable(text: str) -> str:
 
 
 # Sent to a connection over the cap, so a proxy in front passes on a 503, not a 502.
-REFUSED = b"HTTP/1.0 503 Service Unavailable\r\nRetry-After: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+REFUSED = (b"HTTP/1.0 503 Service Unavailable\r\nRetry-After: 1\r\nAccess-Control-Allow-Origin: *\r\n"
+           b"Access-Control-Expose-Headers: Retry-After\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+# What is read from a refused connection before it closes: closing with a request
+# unread makes the kernel send a reset, which can discard the 503 on its way.
+DRAIN = 65_536
 
 
 def _encode(answer: dict) -> bytes:
@@ -152,23 +156,37 @@ class Server(ThreadingHTTPServer):
 
     def process_request(self, request, client_address):
         # A thread per connection, but only so many: beyond the cap the
-        # connection is closed before a thread starts, so a flood of slow
-        # clients cannot exhaust the process's threads.
+        # connection gets a 503 and is closed before a thread starts, so a
+        # flood of slow clients cannot exhaust the process's threads.
         if not self.connections.acquire(blocking=False):
             log.warning("connection refused: %d already open", self.limits.max_connections)
-            try:
-                # A short answer fits the socket's send buffer, so this never blocks the accepting thread.
-                request.setblocking(False)
-                request.send(REFUSED)
-            except OSError:
-                pass
-            self.shutdown_request(request)
+            self._refuse(request)
             return
         try:
             super().process_request(request, client_address)
         except BaseException:
             self.connections.release()
             raise
+
+    def _refuse(self, request) -> None:
+        """Answer 503 and close, without blocking the accepting thread: the socket is
+        non-blocking, the request already sent is read and dropped (up to DRAIN bytes),
+        and the short answer fits the socket's send buffer."""
+        try:
+            request.setblocking(False)
+            drained = 0
+            while drained < DRAIN:
+                chunk = request.recv(DRAIN - drained)
+                if not chunk:
+                    break
+                drained += len(chunk)
+        except OSError:  # BlockingIOError: nothing more has arrived
+            pass
+        try:
+            request.send(REFUSED)
+        except OSError:
+            pass
+        self.shutdown_request(request)
 
     def process_request_thread(self, request, client_address):
         try:
@@ -189,6 +207,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def address_string(self) -> str:
         return getattr(self, "client", None) or self.client_address[0]
+
+    def log_message(self, format, *args) -> None:
+        # Every line, including the standard ones for malformed requests, with
+        # control characters escaped: Python 3.12 does that itself, but
+        # stdmcp supports earlier releases.
+        super().log_message("%s", _printable(format % args))
 
     def log_request(self, code="-", size="-") -> None:
         # Requests that reach _handle log their own line; the rest (malformed
@@ -230,9 +254,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send_error(_Refuse(500, "Internal error", SERVER_ERROR))
         finally:
             elapsed = round((time.monotonic() - started) * 1000)
-            path = "?" if self.target is None else _printable(self.target[:100])
-            self.log_message("%s %s %s %s %s %dms", _printable(self.command), path, _printable(self.rpc or "-"),
-                             _printable(self.tool or "-"), self.status, elapsed)
+            path = "?" if self.target is None else self.target[:100]
+            self.log_message("%s %s %s %s %s %dms", self.command, path, self.rpc or "-", self.tool or "-", self.status, elapsed)
 
     def _route(self) -> None:
         if self.target == self.server.endpoint:

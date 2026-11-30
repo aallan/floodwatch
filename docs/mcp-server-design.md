@@ -56,7 +56,7 @@ The MCP service never opens the database. It reaches nothing on the network but 
 
 The code is in two packages:
 
-- `stdmcp/`, the reusable part, with its own tests and [README](../stdmcp/README.md): `tools.py` holds the tool registry and argument checks against the small part of JSON Schema the tools use; `protocol.py` does JSON-RPC dispatch and version negotiation; `ratelimit.py` keeps token buckets by client address; `http.py` is the HTTP server, with its limits and Origin and CORS handling; and `discovery.py` builds the server card and AI Catalog from the server's own name, version, and address. They cannot disagree with what the server says about itself.
+- `stdmcp/`, the reusable part, with its own tests and [README](../stdmcp/README.md): `tools.py` holds the tool registry and argument checks against the small part of JSON Schema the tools use; `protocol.py` does JSON-RPC dispatch and version negotiation; `ratelimit.py` keeps token buckets by client, an IPv6 client counted by its /64; `http.py` is the HTTP server, with its limits and Origin and CORS handling; and `discovery.py` builds the server card and AI Catalog from the server's own name, version, and address. They cannot disagree with what the server says about itself.
 - `floodwatch_mcp/`, Floodwatch's side: `site.py` reads the website's JSON; `tools.py` holds the nine tools, each an ordinary function; `text.py` holds the instructions and attributions; and `__main__.py` starts the service.
 
 ## The site works out its own states

@@ -261,7 +261,7 @@ def make_tools(site: Site, clock=time.time) -> tuple:
         if report and report.get("published"):
             try:
                 report = {**report, "published": datetime.fromisoformat(report["published"]).astimezone(UK).isoformat()}
-            except ValueError:
+            except (TypeError, ValueError):
                 pass  # GOV.UK's date as written beats no answer
         return {"generated": iso(d["generated"]), "attribution": text.DROUGHT, "report": report,
                 "stages": d.get("stages", []), "hosepipe_bans": d.get("bans", [])}

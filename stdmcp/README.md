@@ -74,10 +74,10 @@ curl -s http://127.0.0.1:8080/mcp \
 
 ## Options
 
-`serve(app, host, port, *, catalog_identifier, limits=Limits(), origin_ok=any_https_origin, trust_forwarded=False)`. `make_server` takes the same arguments and returns the server without running it.
+`serve(app, host, port, *, catalog_identifier, limits=Limits(), origin_ok=any_https_origin, trust_forwarded=False)`. `make_server` takes the same arguments, and `clock`, the rate limiter's clock, which tests can replace; it returns the server without running it.
 
 - `origin_ok` is called with the `Origin` header value. The default accepts any `https` origin; a request without `Origin` is accepted; `null` and other schemes get a 403.
-- `trust_forwarded`: when true and the peer is on loopback (a proxy on the same machine), the client is the last `X-Forwarded-For` entry, provided it is a valid IP address without an IPv6 scope ID. Otherwise the peer address is used. Rate limits and logs use this address.
+- `trust_forwarded`: when true and the peer is on loopback (a proxy on the same machine), the client is the last `X-Forwarded-For` entry, provided it is a valid IP address without an IPv6 scope ID. Otherwise the peer address is used. Logs show this address; rate limits count an IPv6 address by its /64.
 - `App.max_result_chars` (default 100,000): a larger result becomes an `isError` result.
 
 ### Limits

@@ -6,17 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Changed
+- The MCP server's design moves to `docs/mcp-server-design.md`, rewritten as a record of how the server is built and why, and linked from the README. The build plan that sat beside it is gone; it served the build, not readers.
+
 ### Fixed
 - The MCP server counts an IPv6 client's requests by its /64, not its single address, so one host cannot step through its /64 to use the whole budget.
 - A connection over the MCP server's cap is answered with a 503 and `Retry-After` before it closes, so Caddy passes on a 503 rather than a 502.
-- The MCP server escapes control characters in the method, path, and tool name it logs, on every Python it supports, not only 3.12 and later.
+- The MCP server escapes control characters in every line it logs, those for malformed requests included, on every Python it supports, not only 3.12 and later.
 - A tool that returns NaN, infinity, or something other than an object is a tool failure, not invalid JSON or a malformed result.
 - `conditions` given a gauge and a kind that doesn't match it says what kind the gauge is, rather than returning nothing.
 - `drought` gives the report's publication date as GOV.UK wrote it when it can't be read, rather than failing.
 - Two rate-limit tests no longer depend on how fast the machine runs them: `make_server` takes the rate limiter's clock.
-
-### Changed
-- The MCP server's design moves to `docs/mcp-server-design.md`, rewritten as a record of how the server is built and why, and linked from the README. The build plan that sat beside it is gone; it served the build, not readers.
 
 ## [2.1.0] - 2026-11-27
 
