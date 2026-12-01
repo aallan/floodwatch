@@ -136,6 +136,7 @@ One gauge's level today, from midnight to its latest reading, can be drawn as an
 
 ```bash
 python3 scripts/level_chart.py 50132 --line 1.5 --line 2   # Newnham Bridge, to level-50132.svg
+python3 scripts/level_chart.py 50132 --data history.json  # from a saved station_history result, where the site can't be reached
 ```
 
 ### On a server
@@ -373,7 +374,7 @@ On a day like this one, after a wet week the model missed, the measured flow was
 
 `make test` runs both suites, `stdmcp/`'s among them. They use only Python's `unittest` and Node's built-in test runner, so there's nothing to install beyond Python and Node.
 
-The 390 Python tests, 286 of Floodwatch's and 104 of `stdmcp/`'s, cover the poller, the gauges and their states, the spill log, and the archive's export, restore, and nightly push. They cover the history buckets and the CSV download, which positions belong to the catchment, and the overlay builder's outline tracing, river naming, gap filling, the Taw's mouth, the gauged streams, and the national parks. They also cover the warnings, the drought report, power cuts, the forecasts and their scaling, the MCP server's tools, and the server's endpoints and headers. Each test runs against a temporary database, with every outside service replaced by a fixed response. Several of those responses are trimmed copies of real ones, in `tests/fixtures/`.
+The 391 Python tests, 287 of Floodwatch's and 104 of `stdmcp/`'s, cover the poller, the gauges and their states, the spill log, and the archive's export, restore, and nightly push. They cover the history buckets and the CSV download, which positions belong to the catchment, and the overlay builder's outline tracing, river naming, gap filling, the Taw's mouth, the gauged streams, and the national parks. They also cover the warnings, the drought report, power cuts, the forecasts and their scaling, the MCP server's tools, and the server's endpoints and headers. Each test runs against a temporary database, with every outside service replaced by a fixed response. Several of those responses are trimmed copies of real ones, in `tests/fixtures/`.
 
 The 26 JavaScript tests load the page's scripts into a sandbox. They check that a marker shows the state the server gives it and that its popup has words for that state, the number on a gauge, and what a cluster shows. They check the chart arithmetic, which covers axes, ticks, hourly rain, tooltips, and daily measured flow. They check the spelt-out overflow names, the wording of the warning banner and the drought tag, the power cut popups, and the Agents tab's route.
 

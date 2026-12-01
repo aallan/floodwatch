@@ -4,9 +4,13 @@
     python3 scripts/level_chart.py 50132                   # Newnham Bridge, to level-50132.svg
     python3 scripts/level_chart.py 50132 -o taw.svg --line 1.5 --line 2
     python3 scripts/level_chart.py 50132 --url http://localhost:8090
+    python3 scripts/level_chart.py 50132 --data history.json   # an MCP station_history result, saved
 
 It reads the gauge's readings from Floodwatch's own API, so it needs nothing
-but the network and the standard library, and runs as a single file. The
+but the network and the standard library, and runs as a single file. With
+--data it reads them from a file instead: the API's answer, or the result of
+the MCP server's station_history tool, saved as JSON, for where the site
+can't be reached. The
 chart starts at midnight UK time; before 3 am it starts at the previous
 midnight, so there is something to see. Lines given with --line are drawn
 across it, dashed and labelled, with the top of the gauge's typical range.
@@ -55,6 +59,25 @@ def fetch(url, station_id):
     if river:
         data["name"] = f"{river} at {data.get('name', station_id)}"
     return data
+
+
+def from_mcp(result):
+    """The API's shape, from an MCP station_history result."""
+    station = result.get("station") or {}
+    return {
+        "id": station.get("id"), "name": station.get("name", "Gauge"),
+        "typical": result.get("typical_range_m"),
+        "readings": [[int(datetime.fromisoformat(r["time"]).timestamp()), r.get("level_m", r.get("rain_mm"))]
+                     for r in result.get("readings", [])],
+    }
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if isinstance(data, dict) and "structuredContent" in data:
+        data = data["structuredContent"]
+    return from_mcp(data) if isinstance(data, dict) and "station" in data else data
 
 
 def window(readings, now=None):
@@ -150,9 +173,13 @@ def main():
     ap.add_argument("-o", "--out", help="where to write the SVG (default level-<station>.svg)")
     ap.add_argument("--line", type=float, action="append", default=[], help="a level to draw across the chart, in metres")
     ap.add_argument("--url", default=SITE, help=f"the Floodwatch server to read from (default {SITE})")
+    ap.add_argument("--data", help="read the readings from this JSON file instead: the API's answer or a station_history result")
+    ap.add_argument("--title", help="the chart's title (default the river and gauge, where known)")
     args = ap.parse_args()
     try:
-        data = fetch(args.url, args.station)
+        data = load(args.data) if args.data else fetch(args.url, args.station)
+        if args.title:
+            data["name"] = args.title
         chart = svg(data, args.line)
     except Exception as e:  # noqa: BLE001 - one line for whoever ran it
         sys.exit(f"level_chart: {e}")

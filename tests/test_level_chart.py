@@ -57,5 +57,23 @@ class Chart(unittest.TestCase):
         self.assertIn("Taw &amp; &lt;Mole&gt;", chart)
 
 
+class FromMCP(unittest.TestCase):
+    def test_a_station_history_result_is_read(self):
+        import json
+        import tempfile
+        result = {"station": {"id": "50132", "name": "Newnham Bridge", "kind": "level"}, "typical_range_m": [0.207, 2.5],
+                  "readings": [{"time": "2026-12-01T00:15:00+00:00", "level_m": 0.713},
+                               {"time": "2026-12-01T13:00:00+00:00", "level_m": 1.015}]}
+        for wrapped in (result, {"structuredContent": result}):
+            with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+                json.dump(wrapped, f)
+            data = level_chart.load(f.name)
+            self.assertEqual(data["name"], "Newnham Bridge")
+            self.assertEqual(data["typical"], [0.207, 2.5])
+            self.assertEqual(data["readings"], [[ts(2026, 12, 1, 0, 15), 0.713], [ts(2026, 12, 1, 13, 0), 1.015]])
+            self.assertIn("now 1.01 m", level_chart.svg(data))
+            Path(f.name).unlink()
+
+
 if __name__ == "__main__":
     unittest.main()
