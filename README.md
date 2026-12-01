@@ -67,7 +67,7 @@ National Grid Electricity Distribution's power cuts in the catchment are dark di
 
 ### Rain radar
 
-Rain falling now can be laid over the map from the legend, in shades of blue from light to heavy, with the time of the radar frame beside it. It is RainViewer's composite of the weather radar networks, the UK's among them, and a new frame comes every 10 minutes. It is off until switched on. Its tiles come from RainViewer's servers. Those servers learn the address of anyone who switches it on. RainViewer's free tiles go no closer than zoom level 7, so closer in they are scaled up: a pixel is then about 0.8 km across, finer than the 1 km grid the UK's radar works at, but the edges look soft.
+Rain falling now can be laid over the map from the legend, in shades of blue from light to heavy, with the time of the radar frame beside it. It is RainViewer's composite of the weather radar networks, the UK's among them, and a new frame comes every 10 minutes. It is off until switched on. Its tiles come from RainViewer's servers. Those servers learn the address of anyone who switches it on. RainViewer's free tiles go no closer than zoom level 7, so closer in they are scaled up: a pixel is then about 0.8 km across, finer than the 1 km grid the UK's radar works at, but the edges look soft. The page joins the six tiles that cover the map's limits into one image before scaling it, since scaled one by one each tile's edge shows as a light line, and blends it into the basemap so the coast and roads show through.
 
 ### Background
 

@@ -48,7 +48,9 @@ class Static(Server):
         csp = r.getheader("Content-Security-Policy")
         self.assertIn("script-src 'self'", csp)
         self.assertIn("connect-src 'self'", csp)
-        self.assertIn("https://tilecache.rainviewer.com", csp.split("img-src", 1)[1].split(";", 1)[0])
+        img_src = csp.split("img-src", 1)[1].split(";", 1)[0]
+        self.assertIn("https://tilecache.rainviewer.com", img_src)
+        self.assertIn("blob:", img_src)  # the radar's tiles, joined into one image in the page
         self.assertIn("frame-ancestors 'none'", csp)
         self.assertEqual(r.getheader("X-Content-Type-Options"), "nosniff")
         self.assertEqual(r.getheader("Cache-Control"), "no-cache")
