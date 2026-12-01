@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ## [Unreleased]
 
 ### Added
+- `scripts/level_chart.py`, which draws one gauge's level today, from midnight to its latest reading, as an SVG chart from the live site, with levels of your choice marked across it. It uses only the standard library and stands alone, so it can be downloaded and run by itself.
 - Rain radar over the map, from RainViewer, switched on from the legend, with the latest frame's time, blended into the basemap so the coast and roads show through. It is off until switched on, because its images come from RainViewer's servers.
 
 ### Changed

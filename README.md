@@ -132,6 +132,12 @@ make mcp      # serve the MCP server at http://localhost:8091/mcp, reading from 
 make clean    # remove the libraries, overlays and download cache; the database stays
 ```
 
+One gauge's level today, from midnight to its latest reading, can be drawn as an SVG chart from the live site, with any levels you want marked across it. The script stands alone, so it can be downloaded and run on its own:
+
+```bash
+python3 scripts/level_chart.py 50132 --line 1.5 --line 2   # Newnham Bridge, to level-50132.svg
+```
+
 ### On a server
 
 The public site runs on a small Ubuntu 24.04 droplet, with [Caddy](https://caddyserver.com/) in front for HTTPS. The site is one process and the MCP server another, and every night the server pushes the archive back to this repository.
@@ -367,7 +373,7 @@ On a day like this one, after a wet week the model missed, the measured flow was
 
 `make test` runs both suites, `stdmcp/`'s among them. They use only Python's `unittest` and Node's built-in test runner, so there's nothing to install beyond Python and Node.
 
-The 384 Python tests, 280 of Floodwatch's and 104 of `stdmcp/`'s, cover the poller, the gauges and their states, the spill log, and the archive's export, restore, and nightly push. They cover the history buckets and the CSV download, which positions belong to the catchment, and the overlay builder's outline tracing, river naming, gap filling, the Taw's mouth, the gauged streams, and the national parks. They also cover the warnings, the drought report, power cuts, the forecasts and their scaling, the MCP server's tools, and the server's endpoints and headers. Each test runs against a temporary database, with every outside service replaced by a fixed response. Several of those responses are trimmed copies of real ones, in `tests/fixtures/`.
+The 390 Python tests, 286 of Floodwatch's and 104 of `stdmcp/`'s, cover the poller, the gauges and their states, the spill log, and the archive's export, restore, and nightly push. They cover the history buckets and the CSV download, which positions belong to the catchment, and the overlay builder's outline tracing, river naming, gap filling, the Taw's mouth, the gauged streams, and the national parks. They also cover the warnings, the drought report, power cuts, the forecasts and their scaling, the MCP server's tools, and the server's endpoints and headers. Each test runs against a temporary database, with every outside service replaced by a fixed response. Several of those responses are trimmed copies of real ones, in `tests/fixtures/`.
 
 The 26 JavaScript tests load the page's scripts into a sandbox. They check that a marker shows the state the server gives it and that its popup has words for that state, the number on a gauge, and what a cluster shows. They check the chart arithmetic, which covers axes, ticks, hourly rain, tooltips, and daily measured flow. They check the spelt-out overflow names, the wording of the warning banner and the drought tag, the power cut popups, and the Agents tab's route.
 
@@ -402,6 +408,7 @@ scripts/calibrate_flow.py  finds the GloFAS cell that carries a river past a gau
 scripts/og_image.py        draws site/img/og-image.png, the link preview card
 scripts/figures.py         draws the figures in docs/: the catchment's outline, the flow forecast and the gauge states
 scripts/screenshot.py      takes docs/screenshot.png, the map in a Safari window
+scripts/level_chart.py     draws one gauge's level today as an SVG chart, from the live site
 scripts/capture_page.mjs   captures the page for it at an exact size, through Chrome's DevTools protocol
 archive/                   every reading and spill, in v1's CSV format
 docs/                      the README's screenshot and figures, and the MCP server's design
