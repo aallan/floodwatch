@@ -48,6 +48,7 @@ class Static(Server):
         csp = r.getheader("Content-Security-Policy")
         self.assertIn("script-src 'self'", csp)
         self.assertIn("connect-src 'self'", csp)
+        self.assertIn("https://tilecache.rainviewer.com", csp.split("img-src", 1)[1].split(";", 1)[0])
         self.assertIn("frame-ancestors 'none'", csp)
         self.assertEqual(r.getheader("X-Content-Type-Options"), "nosniff")
         self.assertEqual(r.getheader("Cache-Control"), "no-cache")

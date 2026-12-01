@@ -21,7 +21,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from monitor import db, forecast, history, overflows, poll
+from monitor import db, forecast, history, overflows, poll, radar
 
 SITE = Path(__file__).resolve().parent / "site"
 
@@ -44,12 +44,14 @@ DEFAULT_PORT = 8090
 MAX_HISTORY_DAYS = 3650
 STATION_ID = re.compile(r"[A-Za-z0-9_-]{1,24}")
 
-# Basemap tiles are the only third-party origin the page may load.
+# The only third-party origins the page may load: basemap tiles, and rain
+# radar tiles once a visitor switches the radar on. Both are images.
 TILE_HOST = "https://server.arcgisonline.com"
+RADAR_HOST = radar.HOST
 
 CSP = (
     "default-src 'self'; "
-    f"img-src 'self' data: {TILE_HOST}; "
+    f"img-src 'self' data: {TILE_HOST} {RADAR_HOST}; "
     "style-src 'self' 'unsafe-inline'; "
     "script-src 'self'; "
     "connect-src 'self'; "

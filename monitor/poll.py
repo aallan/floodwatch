@@ -11,7 +11,7 @@ import argparse
 import threading
 import time
 
-from . import archive, db, drought, ea, floods, live, overflows, powercuts, weather
+from . import archive, db, drought, ea, floods, live, overflows, powercuts, radar, weather
 
 # Stations report every 15 minutes but not in step, and the EA publishes each
 # reading some minutes after it is taken, so polling more often than the
@@ -37,7 +37,7 @@ def cycle():
         for name, poll in (("gauge", poll_gauges), ("overflow", poll_overflows),
                            ("archive", restore_spills),
                            ("flood warning", poll_floods), ("weather warning", poll_weather),
-                           ("power cut", poll_powercuts), ("drought", poll_drought)):
+                           ("power cut", poll_powercuts), ("drought", poll_drought), ("radar", poll_radar)):
             try:
                 result = poll(con, fresh)
                 if name == "gauge":
@@ -141,6 +141,12 @@ def poll_powercuts(con, fresh=False):
     """NGED's file of live power cuts is a few kilobytes, so it's read every cycle."""
     cuts = powercuts.poll()
     ea.log(f"power cuts: {len(cuts)} in the catchment, {sum(c['off'] for c in cuts)} customers off")
+
+
+def poll_radar(con, fresh=False):
+    """RainViewer's list of radar frames is a kilobyte or two; a new frame comes every ten minutes."""
+    frames = radar.poll()
+    ea.log(f"radar: {len(frames)} frames, the latest from {time.strftime('%H:%M', time.gmtime(frames[-1]['time']))} UTC")
 
 
 def poll_drought(con, fresh=False):

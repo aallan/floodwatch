@@ -65,6 +65,10 @@ A tag in the header gives the Environment Agency's drought status for its Devon,
 
 National Grid Electricity Distribution's power cuts in the catchment are dark discs with a yellow bolt, larger the more customers are off. Each popup gives the customers off and back on, when power is expected back, and the postcodes affected.
 
+### Rain radar
+
+Rain falling now can be laid over the map from the legend, in shades of blue from light to heavy, with the time of the radar frame beside it. It is RainViewer's composite of the weather radar networks, the UK's among them, and a new frame comes every 10 minutes. It is off until switched on. Its tiles come from RainViewer's servers. Those servers learn the address of anyone who switches it on. RainViewer's free tiles go no closer than zoom level 7, so closer in they are scaled up: a pixel is then about 0.8 km across, finer than the 1 km grid the UK's radar works at, but the edges look soft.
+
 ### Background
 
 The rivers come from OpenStreetMap. Eight of them are drawn in their own colours and named: the Taw, the Mole, the River Bray, the Little Dart, the River Yeo through Barnstaple, the Lapford Yeo, the Crooked Oak, and Hollocombe Water. The catchment's other rivers are pale blue and named on hover, and so are the streams the Environment Agency gauges, such as Landkey Brook at Swimbridge, so no gauge sits on nothing; the rest of the streams can be switched on from zoom 12. Rivers end where they meet the estuary rather than running down the middle of it, and the Taw runs on through its tidal reach to Barnstaple's Long Bridge. Dartmoor and Exmoor, where the Taw and its eastern tributaries rise, are shaded pale green and named.
@@ -84,6 +88,7 @@ The page follows the system's light or dark setting, with a toggle to override i
 | Weather warnings | Met Office [weather warnings](https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings) for South West England | Every 5 minutes | [Met Office terms](https://www.metoffice.gov.uk/policies/tandc) |
 | Drought status and hosepipe bans | Environment Agency's weekly [Dry weather and drought in England](https://www.gov.uk/government/publications/dry-weather-and-drought-in-england-2026-summary-reports) report, through the [GOV.UK Content API](https://content-api.publishing.service.gov.uk/) | Every 6 hours | Open Government Licence |
 | Power cuts | NGED's [live power cuts](https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts) | Every 5 minutes | [NGED Open Data Licence](https://www.nationalgrid.co.uk/open-data-licence) |
+| Rain radar | [RainViewer](https://www.rainviewer.com/api.html)'s radar composite | The frame list every 5 minutes; a new frame every 10 | Free for personal, educational, and community use, with credit |
 | Rain forecast | [Open-Meteo](https://open-meteo.com/) weather forecast API | When a popup asks, kept 15 minutes | CC BY 4.0 |
 | River flow forecast | GloFAS, from the Copernicus Emergency Management Service, through Open-Meteo's [flood API](https://open-meteo.com/en/docs/flood-api) | When a popup asks, kept an hour | CC BY 4.0 |
 | Measured river flow | Environment Agency [Hydrology API](https://environment.data.gov.uk/hydrology/doc/reference) | When a popup asks, kept 15 minutes | Open Government Licence |
@@ -283,7 +288,7 @@ The transport is a separate package, `stdmcp/`, which uses only the standard lib
 
 ```mermaid
 flowchart LR
-  feeds["Public feeds, every 5 minutes<br/>Environment Agency: gauges, flood warnings<br/>South West Water: storm overflows<br/>Met Office: weather warnings<br/>NGED: power cuts<br/>GOV.UK: the drought report"]
+  feeds["Public feeds, every 5 minutes<br/>Environment Agency: gauges, flood warnings<br/>South West Water: storm overflows<br/>Met Office: weather warnings<br/>NGED: power cuts<br/>RainViewer: the rain radar's frames<br/>GOV.UK: the drought report"]
   subgraph server["serve.py"]
     poller["The poller"]
     db[("SQLite<br/>data/monitor.db")]
@@ -309,7 +314,7 @@ flowchart TD
   overflows["Storm overflows: the list and yearly totals once a day,<br/>then every overflow's status, into the spill log and overflows.json"]
   spills["The archive's spill logs, once on a new server"]
   warnings["Flood warnings: the flood areas once a day, then the warnings in force"]
-  rest["Met Office warnings, power cuts, and the drought report every 6 hours"]
+  rest["Met Office warnings, power cuts, and the rain radar's frames;<br/>the drought report every 6 hours"]
   fill["Gaps in the gauges' history, four gauges at a time"]
   gauges --> overflows --> spills --> warnings --> rest --> fill
 ```
@@ -362,7 +367,7 @@ On a day like this one, after a wet week the model missed, the measured flow was
 
 `make test` runs both suites, `stdmcp/`'s among them. They use only Python's `unittest` and Node's built-in test runner, so there's nothing to install beyond Python and Node.
 
-The 376 Python tests, 272 of Floodwatch's and 104 of `stdmcp/`'s, cover the poller, the gauges and their states, the spill log, and the archive's export, restore, and nightly push. They cover the history buckets and the CSV download, which positions belong to the catchment, and the overlay builder's outline tracing, river naming, gap filling, the Taw's mouth, the gauged streams, and the national parks. They also cover the warnings, the drought report, power cuts, the forecasts and their scaling, the MCP server's tools, and the server's endpoints and headers. Each test runs against a temporary database, with every outside service replaced by a fixed response. Several of those responses are trimmed copies of real ones, in `tests/fixtures/`.
+The 384 Python tests, 280 of Floodwatch's and 104 of `stdmcp/`'s, cover the poller, the gauges and their states, the spill log, and the archive's export, restore, and nightly push. They cover the history buckets and the CSV download, which positions belong to the catchment, and the overlay builder's outline tracing, river naming, gap filling, the Taw's mouth, the gauged streams, and the national parks. They also cover the warnings, the drought report, power cuts, the forecasts and their scaling, the MCP server's tools, and the server's endpoints and headers. Each test runs against a temporary database, with every outside service replaced by a fixed response. Several of those responses are trimmed copies of real ones, in `tests/fixtures/`.
 
 The 26 JavaScript tests load the page's scripts into a sandbox. They check that a marker shows the state the server gives it and that its popup has words for that state, the number on a gauge, and what a cluster shows. They check the chart arithmetic, which covers axes, ticks, hourly rain, tooltips, and daily measured flow. They check the spelt-out overflow names, the wording of the warning banner and the drought tag, the power cut popups, and the Agents tab's route.
 
@@ -383,6 +388,7 @@ monitor/floods.py          Environment Agency flood warnings and alerts, and the
 monitor/weather.py         Met Office weather warnings for Devon
 monitor/drought.py         Environment Agency drought status and hosepipe bans
 monitor/powercuts.py       NGED's live power cuts in the catchment
+monitor/radar.py           RainViewer's list of rain radar frames, into radar.json
 monitor/forecast.py        rain and river flow forecasts, and measured flow
 monitor/net.py             HTTP requests with a time limit on the whole answer
 monitor/cache.py           popup data fetched on demand, with an in-memory cache

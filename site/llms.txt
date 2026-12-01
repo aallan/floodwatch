@@ -34,6 +34,7 @@ Files, updated about every five minutes:
 - https://tawriver.watch/data/weather.json: Met Office weather warnings
 - https://tawriver.watch/data/overflows.json: storm overflows
 - https://tawriver.watch/data/powercuts.json: power cuts
+- https://tawriver.watch/data/radar.json: RainViewer's rain radar frames for the past two hours, with the tile host and paths
 - https://tawriver.watch/data/drought.json: drought status and hosepipe bans, read every six hours
 
 The map's overlays, rebuilt from OpenStreetMap and the Environment Agency every week:
