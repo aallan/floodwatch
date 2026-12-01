@@ -799,6 +799,8 @@ footer { width: 100%; padding: 0 2rem 1.5rem; }
 .weather-link:hover { text-decoration: underline; }
 
 .swatch.park-swatch::before { background: color-mix(in srgb, var(--park) 45%, transparent); border-color: var(--park-edge); }
+/* Rain radar: RainViewer's Universal Blue, from light rain to heavy */
+.swatch.radar-swatch::before { background: linear-gradient(90deg, #9bd5f0, #2e9bd6 50%, #0b5fa5); border-color: #2e9bd6; }
 .swatch.flood-swatch::before { background: color-mix(in srgb, var(--c) 30%, transparent); border-color: var(--c); }
 
 @media (max-width: 640px) {

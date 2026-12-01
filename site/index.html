@@ -23,7 +23,7 @@
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg?v=2">
   <link rel="stylesheet" href="lib/leaflet/leaflet.css?v=1.9.4">
   <link rel="stylesheet" href="lib/markercluster/MarkerCluster.css?v=1.5.3">
-  <link rel="stylesheet" href="css/style.css?v=47">
+  <link rel="stylesheet" href="css/style.css?v=48">
   <script src="js/utils.js?v=3"></script>
 </head>
 <body>
@@ -170,6 +170,10 @@
           <dt>Power cuts</dt>
           <dd>National Grid Electricity Distribution's power cuts in the catchment, each with the customers off, the
             postcodes affected and when power is expected back on. To report a power cut, call 105.</dd>
+          <dt>Rain radar</dt>
+          <dd>Rain falling now, from RainViewer's radar, in shades of blue from light to heavy, with the time of the
+            latest frame. It is off until you switch it on in the legend. Its images come from RainViewer, which learns
+            your address when you do.</dd>
           <dt>Rivers and rain</dt>
           <dd>The Environment Agency's river level, tidal, and rain gauges in the catchment, and the rain gauges just
             over its watershed, reporting every 15 minutes, each with its latest reading on it. River gauges are teal
@@ -202,6 +206,7 @@
             <tr><td>Weather warnings</td><td>Met Office <a href="https://weather.metoffice.gov.uk/warnings-and-advice/uk-warnings" rel="noopener">weather warnings</a> for South West England, from its RSS feed, checked every 5 minutes. Contains public sector information licensed under the Open Government Licence v3.0.</td><td><a href="https://www.metoffice.gov.uk/policies/tandc" rel="noopener">Met Office terms</a></td></tr>
             <tr><td>Drought status and hosepipe bans</td><td>The Environment Agency's weekly <a href="https://www.gov.uk/government/publications/dry-weather-and-drought-in-england-2026-summary-reports" rel="noopener">Dry weather and drought in England</a> report, read through GOV.UK's content API every 6 hours</td><td><a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" rel="noopener">Open Government Licence</a></td></tr>
             <tr><td>Power cuts</td><td>National Grid Electricity Distribution's <a href="https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts" rel="noopener">live power cuts</a>, checked every 5 minutes. Supported by NGED Open Data.</td><td><a href="https://www.nationalgrid.co.uk/open-data-licence" rel="noopener">NGED Open Data Licence</a></td></tr>
+            <tr><td>Rain radar</td><td><a href="https://www.rainviewer.com/api.html" rel="noopener">RainViewer</a>'s composite of weather radar networks, the UK's among them, with a new frame every 10 minutes. Its images load from RainViewer only when the layer is switched on.</td><td>Free for personal, educational, and community use, with credit</td></tr>
             <tr><td>River, tidal, and rain gauges</td><td>Environment Agency real-time flood-monitoring API, checked every 5 minutes. This uses Environment Agency flood and river level data from the real-time data API (Beta).</td><td><a href="https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" rel="noopener">Open Government Licence</a></td></tr>
             <tr><td>Rain forecast</td><td><a href="https://open-meteo.com/" rel="noopener">Open-Meteo</a> weather forecast API, hourly rainfall for the next 48 hours at each rain gauge, fetched when a forecast is opened and kept for 15 minutes</td><td><a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a></td></tr>
             <tr><td>River flow forecast</td><td>GloFAS river discharge from the Copernicus Emergency Management Service, through <a href="https://open-meteo.com/en/docs/flood-api" rel="noopener">Open-Meteo's flood API</a>, for the Taw at Umberleigh. GloFAS models rivers on a grid about 5 km across, so its flows are scaled to match the river's long-run mean flow and to start from the flow measured at Umberleigh. Its forecasts are a guide to the days ahead rather than a measurement.</td><td><a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a></td></tr>
@@ -248,7 +253,7 @@
 <script src="lib/markercluster/leaflet.markercluster.js?v=1.5.3"></script>
 <script src="js/stations.js?v=21"></script>
 <script src="js/powercuts.js?v=1"></script>
-<script src="js/map.js?v=49"></script>
+<script src="js/map.js?v=50"></script>
 <script src="js/floods.js?v=3"></script>
 <script src="js/weather.js?v=1"></script>
 <script src="js/drought.js?v=3"></script>

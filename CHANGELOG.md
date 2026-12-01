@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+- Rain radar over the map, from RainViewer, switched on from the legend, with the latest frame's time. It is off until switched on, because its images come from RainViewer's servers.
+
 ### Changed
 - The MCP server's design moves to `docs/mcp-server-design.md`, rewritten as a record of how the server is built and why, and linked from the README. The build plan that sat beside it is gone; it served the build, not readers.
 

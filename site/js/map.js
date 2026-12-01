@@ -71,11 +71,15 @@ const FloodMap = (() => {
     csoQuiet:  { on: false },
     floods:    { on: true },
     powercuts: { on: true },
+    // Off until switched on: the radar's tiles come from RainViewer, which
+    // then sees the visitor's address.
+    radar:     { on: false },
   };
   // Legend sections whose heading switches the whole group.
   const GROUPS = {
     floods: ['floods'],
     power: ['powercuts'],
+    radar: ['radar'],
     live: ['levels', 'tidal', 'rain'],
     overflows: ['csoNow', 'csoRecent', 'csoQuiet'],
     waterways: ['rivers', 'streams'],
@@ -124,6 +128,9 @@ const FloodMap = (() => {
   function makePanes() {
     map.createPane('mask').style.zIndex = 350;
     map.createPane('labels').style.zIndex = 450;
+    // Rain radar sits on the basemap and the parks, beneath the rivers and markers.
+    map.createPane('radar').style.zIndex = 360;
+    map.getPane('radar').style.pointerEvents = 'none';
     // Storm overflows sit just beneath the gauges (the marker pane is 600).
     map.createPane('overflows').style.zIndex = 590;
     map.getPane('mask').style.pointerEvents = 'none';
@@ -678,6 +685,44 @@ const FloodMap = (() => {
       .catch(e => console.warn('No live readings:', e));
   }
 
+  // ---------------------------------------------------------------- rain radar
+  // RainViewer's latest radar frame, from the list the server keeps in
+  // radar.json. Free tiles go no closer than zoom 7, so closer in Leaflet
+  // scales them up; a pixel is then about 0.8 km, finer than UK radar's own grid.
+  const RADAR_HOST = 'https://tilecache.rainviewer.com';
+  const RADAR_LATE_S = 60 * 60;
+  let radarLayer = null;
+
+  function renderRadar(data) {
+    const frame = data.host === RADAR_HOST && (data.frames || []).at(-1);
+    const label = $('#legend-count-radar');
+    if (!frame) {
+      if (label) label.textContent = 'unavailable';
+      return;
+    }
+    // Universal Blue (2), the one colour scheme RainViewer offers; smoothed, with snow shown apart (1_1).
+    const url = `${data.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`;
+    if (!radarLayer) {
+      radarLayer = L.tileLayer(url, {
+        pane: 'radar', opacity: 0.6, maxNativeZoom: 7, maxZoom: 16,
+        attribution: 'Radar: <a href="https://www.rainviewer.com/">RainViewer</a>',
+      });
+      addPart(radarLayer, 'radar', Z.mask);
+    } else if (radarLayer._url !== url) {
+      radarLayer.setUrl(url);
+    }
+    if (label) {
+      const at = new Date(frame.time * 1000).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
+      label.textContent = Date.now() / 1000 - frame.time > RADAR_LATE_S ? `${at}, late` : at;
+    }
+  }
+
+  function loadRadar() {
+    return getJSON(DATA + 'radar.json')
+      .then(d => { renderRadar(d); updateVisibility(); })
+      .catch(e => console.warn('No radar:', e));
+  }
+
   // ---------------------------------------------------------------- flood warnings
   // Areas with an Environment Agency flood warning or alert in force, tinted
   // by severity. Warning areas are mostly narrow strips of floodplain, so they
@@ -772,6 +817,8 @@ const FloodMap = (() => {
         ${item('floods', 'area flood-swatch', '--flood-warning', 'Warning and alert areas', '<span class="count" id="legend-count-floods"></span>')}
         ${title('power', 'Power cuts')}
         ${item('powercuts', 'pcut-swatch', '--power-bg', 'Live power cuts', '<span class="count" id="legend-count-powercuts"></span>')}
+        ${title('radar', 'Rain radar')}
+        ${item('radar', 'area radar-swatch', '--radar', 'Rain falling', '<span class="count" id="legend-count-radar"></span>')}
         ${title('live', 'Live readings')}
         ${item('levels', 'gauge-swatch level', '--gauge-normal', 'River level (m)', '<span class="count" id="legend-count-levels"></span>')}
         <div class="legend-key gauge-key">
@@ -872,6 +919,7 @@ const FloodMap = (() => {
     map.attributionControl.addAttribution('Power cuts: Supported by <a href="https://connecteddata.nationalgrid.co.uk/dataset/live-power-cuts">NGED Open Data</a>');
     map.attributionControl.addAttribution('Catchment: <a href="https://environment.data.gov.uk/catchment-planning/">Environment Agency</a>');
     map.attributionControl.addAttribution('National parks: <a href="https://naturalengland-defra.opendata.arcgis.com/">Natural England</a>');
+    // The radar's credit, "Radar: RainViewer", comes and goes with its layer.
     map.setView([50.93, -3.90], 10, { animate: false });  // placeholder until the container has a size
     makePanes();
     makeClusters();
@@ -892,7 +940,8 @@ const FloodMap = (() => {
     loadLive();
     loadOverflows();
     loadPowerCuts();
-    setInterval(() => { loadLive(); loadOverflows(); loadPowerCuts(); }, LIVE_REFRESH_MS);
+    loadRadar();
+    setInterval(() => { loadLive(); loadOverflows(); loadPowerCuts(); loadRadar(); }, LIVE_REFRESH_MS);
     const layer = (name, add) => getJSON(DATA + name)
       .then(fc => { add(fc); updateVisibility(); })
       .catch(e => console.warn(e));
