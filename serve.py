@@ -45,13 +45,14 @@ MAX_HISTORY_DAYS = 3650
 STATION_ID = re.compile(r"[A-Za-z0-9_-]{1,24}")
 
 # The only third-party origins the page may load: basemap tiles, and rain
-# radar tiles once a visitor switches the radar on. Both are images.
+# radar tiles once a visitor switches the radar on. Both are images; the
+# radar's are joined into one in the page, and shown from a blob: URL.
 TILE_HOST = "https://server.arcgisonline.com"
 RADAR_HOST = radar.HOST
 
 CSP = (
     "default-src 'self'; "
-    f"img-src 'self' data: {TILE_HOST} {RADAR_HOST}; "
+    f"img-src 'self' data: blob: {TILE_HOST} {RADAR_HOST}; "
     "style-src 'self' 'unsafe-inline'; "
     "script-src 'self'; "
     "connect-src 'self'; "

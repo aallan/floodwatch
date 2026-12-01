@@ -687,11 +687,58 @@ const FloodMap = (() => {
 
   // ---------------------------------------------------------------- rain radar
   // RainViewer's latest radar frame, from the list the server keeps in
-  // radar.json. Free tiles go no closer than zoom 7, so closer in Leaflet
-  // scales them up; a pixel is then about 0.8 km, finer than UK radar's own grid.
+  // radar.json. Free tiles go no closer than zoom 7, where a pixel is about
+  // 0.8 km, finer than UK radar's own grid. Stretched one by one, each tile's
+  // edge blurs into a light line, so the six tiles covering the map's limits
+  // are joined into one image first, and that is stretched instead. They are
+  // fetched only while the layer is on, since RainViewer then sees the visitor.
   const RADAR_HOST = 'https://tilecache.rainviewer.com';
   const RADAR_LATE_S = 60 * 60;
+  const RADAR_TILES = { z: 7, x: [61, 63], y: [42, 43] };  // zoom 7's tiles over MAX_BOUNDS
+  const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   let radarLayer = null;
+  let radarFrame = null;   // the latest frame in radar.json
+  let radarShown = null;   // the frame the image was joined from
+  let radarObjectUrl = null;
+
+  const tileCorner = (x, y, z) => {
+    const n = 2 ** z;
+    return [Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI, x / n * 360 - 180];
+  };
+
+  function joinRadar(frame) {
+    const { z, x: [x0, x1], y: [y0, y1] } = RADAR_TILES;
+    const canvas = document.createElement('canvas');
+    canvas.width = 256 * (x1 - x0 + 1);
+    canvas.height = 256 * (y1 - y0 + 1);
+    const ctx = canvas.getContext('2d');
+    const loads = [];
+    for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) {
+        loads.push(new Promise(resolve => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';  // RainViewer allows it, so the joined canvas can be read back
+          img.onload = () => { ctx.drawImage(img, 256 * (x - x0), 256 * (y - y0)); resolve(); };
+          img.onerror = () => resolve();  // a missing tile leaves a gap, not a broken layer
+          // Universal Blue (2), the one colour scheme RainViewer offers; smoothed, with snow shown apart (1_1).
+          img.src = `${RADAR_HOST}${frame.path}/256/${z}/${x}/${y}/2/1_1.png`;
+        }));
+      }
+    }
+    return Promise.all(loads).then(() => new Promise(resolve => canvas.toBlob(resolve)));
+  }
+
+  function showRadar() {
+    const frame = radarFrame;
+    if (!radarLayer || !frame || !map.hasLayer(radarLayer) || radarShown === frame.path) return;
+    radarShown = frame.path;
+    joinRadar(frame).then(blob => {
+      if (!blob || radarShown !== frame.path) return;
+      if (radarObjectUrl) URL.revokeObjectURL(radarObjectUrl);
+      radarObjectUrl = URL.createObjectURL(blob);
+      radarLayer.setUrl(radarObjectUrl);
+    }).catch(e => { radarShown = null; console.warn('No radar image:', e); });
+  }
 
   function renderRadar(data) {
     const frame = data.host === RADAR_HOST && (data.frames || []).at(-1);
@@ -700,17 +747,17 @@ const FloodMap = (() => {
       if (label) label.textContent = 'unavailable';
       return;
     }
-    // Universal Blue (2), the one colour scheme RainViewer offers; smoothed, with snow shown apart (1_1).
-    const url = `${data.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`;
+    radarFrame = frame;
     if (!radarLayer) {
-      radarLayer = L.tileLayer(url, {
-        pane: 'radar', opacity: 0.6, maxNativeZoom: 7, maxZoom: 16,
+      const { z, x: [x0, x1], y: [y0, y1] } = RADAR_TILES;
+      const bounds = L.latLngBounds(tileCorner(x0, y0, z), tileCorner(x1 + 1, y1 + 1, z));
+      radarLayer = L.imageOverlay(EMPTY, bounds, {
+        pane: 'radar', className: 'radar-image', interactive: false,
         attribution: 'Radar: <a href="https://www.rainviewer.com/">RainViewer</a>',
-      });
+      }).on('add', showRadar);
       addPart(radarLayer, 'radar', Z.mask);
-    } else if (radarLayer._url !== url) {
-      radarLayer.setUrl(url);
     }
+    showRadar();
     if (label) {
       const at = new Date(frame.time * 1000).toLocaleTimeString('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit' });
       label.textContent = Date.now() / 1000 - frame.time > RADAR_LATE_S ? `${at}, late` : at;

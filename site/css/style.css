@@ -159,6 +159,7 @@
         --mask: #0e0d0c;
         --mask-opacity: 0.5;
         --park: #5e8c4c;
+        --radar-blend: screen; --radar-opacity: 0.4;
         --park-edge: #78a764;
         --park-opacity: 0.22;
         --park-label: #9cc68a;
@@ -223,6 +224,7 @@
     --mask: #0e0d0c;
     --mask-opacity: 0.5;
     --park: #5e8c4c;
+    --radar-blend: screen; --radar-opacity: 0.4;
     --park-edge: #78a764;
     --park-opacity: 0.22;
     --park-label: #9cc68a;
@@ -799,6 +801,10 @@ footer { width: 100%; padding: 0 2rem 1.5rem; }
 .weather-link:hover { text-decoration: underline; }
 
 .swatch.park-swatch::before { background: color-mix(in srgb, var(--park) 45%, transparent); border-color: var(--park-edge); }
+/* Rain radar: blended into the basemap rather than laid over it, so the
+   coast, roads, and place names still show through; multiply darkens a light
+   map where it rains, screen lightens a dark one. */
+.radar-image { opacity: var(--radar-opacity, 0.45); mix-blend-mode: var(--radar-blend, multiply); }
 /* Rain radar: RainViewer's Universal Blue, from light rain to heavy */
 .swatch.radar-swatch::before { background: linear-gradient(90deg, #9bd5f0, #2e9bd6 50%, #0b5fa5); border-color: #2e9bd6; }
 .swatch.flood-swatch::before { background: color-mix(in srgb, var(--c) 30%, transparent); border-color: var(--c); }
