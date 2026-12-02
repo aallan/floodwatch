@@ -267,6 +267,22 @@ class GaugeStreams(unittest.TestCase):
         fg.promote_gauge_streams(by_name, streams, [(*at(5.2, 9), "Long Brook")])
         self.assertEqual(len(streams), 3)   # three ways, 3.3 km, then it stops
 
+    def test_a_gauge_on_unmapped_water_claims_the_nearest_stream_within_reach(self):
+        # North Tawton: the gauge sits on a culvert OSM doesn't map, about
+        # 230 m beyond the end of the stream that feeds it, far from a river.
+        streams = [self.upper, self.middle, self.lower, self.elsewhere]
+        names = fg.promote_gauge_streams(self.by_name, streams, [(*at(5, 22.3), "")])   # 255 m above the top
+        self.assertEqual(names, {"Stream"})
+        self.assertIn(self.upper[1], self.by_name["Stream"])
+        self.assertEqual(streams, [self.elsewhere])
+
+    def test_a_gauge_near_a_river_claims_no_stream_beyond_reach_of_the_water(self):
+        streams = [self.lower, self.elsewhere]
+        # 140 m from the stream, but the river is only 222 m away: it is the river's.
+        self.assertEqual(fg.promote_gauge_streams(self.by_name, streams, [(*at(3, 2), "")]), set())
+        # 444 m from the stream's top: too far to be that stream's gauge.
+        self.assertEqual(fg.promote_gauge_streams(self.by_name, [self.upper], [(*at(5, 24), "")]), set())
+
     def test_one_gauges_chain_stops_where_it_meets_anothers_stream(self):
         tributary = ("", [at(-5, 6), at(5, 6)])     # joins the stream at the top of the lower way
         streams = [self.middle, self.lower, tributary]

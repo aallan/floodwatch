@@ -597,6 +597,10 @@ def nearest_name(line, places):
 # A gauge this close to a drawn river is on it; one this close to a stream,
 # and not to a river, is on the stream, which is then drawn with the rivers.
 GAUGE_ON_WATER_M = 50
+# A gauge with no water that close sits on a stretch OSM doesn't map, such as
+# a culvert: it claims the nearest stream this close, if no river is as close.
+GAUGE_NEAR_WATER_M = 300
+NEAR_WATER_BOX = 0.005  # degrees: the bounding-box margin that takes in GAUGE_NEAR_WATER_M
 # The most stream ways followed downstream from a gauge to the river below,
 # and how far the stream is followed upstream of it.
 MAX_GAUGE_CHAIN = 60
@@ -621,7 +625,9 @@ def promote_gauge_streams(by_name, streams, gauges):
     Around Barnstaple the Agency gauges streams OSM tags as streams, often
     unnamed, such as Landkey Brook at Swimbridge; with the streams layer off,
     their gauges would sit on nothing. For each gauge within GAUGE_ON_WATER_M
-    of a stream and not of a river, the stream's way, the chain below it down
+    of a stream and not of a river (or, for a gauge on unmapped water such as
+    the culvert at North Tawton, within GAUGE_NEAR_WATER_M of a stream and not
+    of a river), the stream's way, the chain below it down
     to the river it joins, up to GAUGE_UPSTREAM_KM of it above the gauge (the
     longest branch at each fork), and any ways sharing its name are moved
     into by_name, under OSM's name for it or else the Agency's. Each gauge's
@@ -634,10 +640,14 @@ def promote_gauge_streams(by_name, streams, gauges):
         at = (lon, lat)
         if metres_to_line(at, [ln for ln in rivers if near_box(at, ln)], GAUGE_ON_WATER_M) < math.inf:
             continue
-        best = min(((metres_to_line(at, [pts], GAUGE_ON_WATER_M), i)
-                    for i, (_, pts) in enumerate(streams) if len(pts) >= 2 and near_box(at, pts)),
+        best = min(((metres_to_line(at, [pts], GAUGE_NEAR_WATER_M), i)
+                    for i, (_, pts) in enumerate(streams) if len(pts) >= 2 and near_box(at, pts, NEAR_WATER_BOX)),
                    default=(math.inf, None))
-        if best[0] > GAUGE_ON_WATER_M or best[1] in claimed:
+        if best[0] > GAUGE_ON_WATER_M:
+            near_river = metres_to_line(at, [ln for ln in rivers if near_box(at, ln, NEAR_WATER_BOX)], GAUGE_NEAR_WATER_M)
+            if best[0] > GAUGE_NEAR_WATER_M or near_river < math.inf:
+                continue
+        if best[1] in claimed:
             continue
         osm_name = streams[best[1]][0]
         claimed[best[1]] = osm_name or river_name(river) or "Stream"
