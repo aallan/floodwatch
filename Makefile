@@ -5,11 +5,12 @@ MCP_PORT := 8091
 LEAFLET := 1.9.4
 MARKERCLUSTER := 1.5.3
 
-.PHONY: help libs data poll serve mcp test test-py test-js og figures screenshot clean
+.PHONY: help libs data data-refresh poll serve mcp test test-py test-js og figures screenshot clean
 
 help:
 	@echo "make libs    download Leaflet $(LEAFLET) and Leaflet.markercluster $(MARKERCLUSTER) into site/lib and verify them"
-	@echo "make data    build the map overlays in site/data from OpenStreetMap"
+	@echo "make data    build the map overlays in site/data, downloading from OpenStreetMap only what isn't cached"
+	@echo "make data-refresh  the same, downloading again anything cached more than a day ago"
 	@echo "make poll    run one poll of every feed, without the server"
 	@echo "make serve   run the server, which also polls every 5 minutes"
 	@echo "make mcp     run the MCP server on http://localhost:$(MCP_PORT)/mcp, reading from make serve"
@@ -33,6 +34,9 @@ libs:
 	@shasum -a 256 -c libs.sha256
 
 data:
+	$(PYTHON) scripts/fetch_geodata.py --cached
+
+data-refresh:
 	$(PYTHON) scripts/fetch_geodata.py
 
 poll:

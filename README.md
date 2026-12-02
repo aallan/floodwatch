@@ -113,11 +113,11 @@ make serve    # serve the site at http://localhost:8090, polling every 5 minutes
 
 The first poll lists the gauges and loads their readings from `archive/`, lists the storm overflows and loads their spill logs, reads the warnings, the power cuts, and the drought report, and then fetches from the Environment Agency whatever the archive doesn't hold, four gauges at a time. The Agency can take a minute or more to answer for its station list the first time it's asked, so the gauges appear within a few minutes, and the history fill takes a few more.
 
-`make data` takes a few minutes on a first run, most of it waiting on the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) servers, and the builder tries up to eight times, across two of them, when they're busy. Downloads are cached in `.cache/overpass/` for a day; when Overpass is slow, a copy of another machine's `.cache/overpass/` and `--cached` gets round it:
+`make data` takes a few minutes on a first run, most of it waiting on the public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) servers, and the builder tries up to eight times, across two of them, when they're busy. Downloads are kept in `.cache/overpass/`, and after the first run `make data` rebuilds from them in seconds, downloading only what's missing. When Overpass is slow, a copy of another machine's `.cache/overpass/` gets round it. To bring the overlays up to date with OpenStreetMap:
 
 ```bash
-python3 scripts/fetch_geodata.py --refresh   # ignore the cache and download everything again
-python3 scripts/fetch_geodata.py --cached    # rebuild from the cache, however old
+make data-refresh                            # download again anything cached more than a day ago
+python3 scripts/fetch_geodata.py --refresh   # download everything again
 ```
 
 The other targets:
@@ -149,7 +149,7 @@ flowchart LR
   caddy -- "/mcp" --> mcp["floodwatch-mcp.service<br/>the MCP server on port 8091"]
   caddy -- "everything else" --> serve["floodwatch.service<br/>serve.py on port 8090, with the poller"]
   mcp --> serve
-  dtimer["floodwatch-data.timer<br/>Sundays, 04:30"] --> dsvc["floodwatch-data.service<br/>make data"]
+  dtimer["floodwatch-data.timer<br/>Sundays, 04:30"] --> dsvc["floodwatch-data.service<br/>make data-refresh"]
   atimer["floodwatch-archive.timer<br/>every night, 02:30"] --> asvc["floodwatch-archive.service<br/>scripts/archive.py push"]
   asvc -- "deploy key" --> github[("GitHub, main")]
 ```
