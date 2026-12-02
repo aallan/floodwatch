@@ -19,9 +19,10 @@ around the catchment, used to name rain gauges and power cuts) and
 data/neighbours.geojson (the catchments around the Taw's, used to tell its
 storm overflows, power cuts and flood areas from theirs).
 
-Standard library only. Run occasionally (``make data``; add ``--refresh`` to bypass the cache, or
-``--cached`` to reprocess the cached downloads without fetching); the overlays change
-slowly, so the site serves these static snapshots rather than querying live.
+Standard library only. ``make data`` runs it with ``--cached``, rebuilding from the cached
+downloads and fetching only what is missing; ``make data-refresh`` runs it without, fetching
+again anything cached more than a day ago, and ``--refresh`` fetches everything. The overlays
+change slowly, so the site serves these static snapshots rather than querying live.
 """
 
 import json

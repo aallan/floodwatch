@@ -7,10 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ## [Unreleased]
 
 ### Added
+- `make data-refresh`, which downloads the map overlays' sources again where the cached copy is more than a day old, as `make data` used to. The weekly `floodwatch-data` service runs it.
 - `scripts/level_chart.py`, which draws one gauge's level today, from midnight to its latest reading, as an SVG chart from the live site, with levels of your choice marked across it. It uses only the standard library and stands alone, so it can be downloaded and run by itself.
 - Rain radar over the map, from RainViewer, switched on from the legend, with the latest frame's time, blended into the basemap so the coast and roads show through. It is off until switched on, because its images come from RainViewer's servers.
 
 ### Changed
+- `make data` rebuilds the map overlays from the downloads cached in `.cache/overpass/`, however old, and downloads only what is missing, so a rebuild after a code change takes seconds rather than as long as twenty minutes when Overpass is busy.
 - The MCP server's design moves to `docs/mcp-server-design.md`, rewritten as a record of how the server is built and why, and linked from the README. The build plan that sat beside it is gone; it served the build, not readers.
 
 ### Fixed
