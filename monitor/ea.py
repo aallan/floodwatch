@@ -151,7 +151,10 @@ def pick_measure(station, parameter, reporting=frozenset()):
         return None
     stage = find("Stage", LEVEL_UNITS)
     if stage:
-        return ("level",) + stage
+        # Some gauges measure the tide as Stage, such as Braunton on the
+        # River Caen (Tidal); the river's name says so.
+        tidal_river = "(tidal)" in str(station.get("riverName") or "").lower()
+        return ("tidal" if tidal_river else "level",) + stage
     tidal = find("Tidal Level", TIDAL_UNITS)
     if tidal:
         return ("tidal",) + tidal
