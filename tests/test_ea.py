@@ -30,6 +30,13 @@ class PickMeasure(unittest.TestCase):
         station = {"measures": [measure_item("t", "Tidal Level", "mAOD"), measure_item("s", "Stage", "m")]}
         self.assertEqual(ea.pick_measure(station, "level")[0], "level")
 
+    def test_a_stage_gauge_on_a_tidal_river_is_tidal(self):
+        # Braunton (50124) measures the tide in the Caen as Stage, not Tidal Level.
+        station = {"riverName": "River Caen (Tidal)", "measures": [measure_item("b", unit="m")]}
+        self.assertEqual(ea.pick_measure(station, "level"), ("tidal", "b", "m"))
+        station = {"riverName": "River Taw", "measures": [measure_item("u", unit="m")]}
+        self.assertEqual(ea.pick_measure(station, "level")[0], "level")
+
     def test_ignores_other_periods_and_qualifiers(self):
         station = {"measures": [measure_item("hourly", period=3600),
                                 measure_item("sump", qualifier="Sump Level")]}
