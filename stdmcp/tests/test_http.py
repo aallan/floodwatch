@@ -290,13 +290,18 @@ class Origins(ServerTest):
 
 
 class Logging(ServerTest):
-    def lines(self):
-        return [(call.args[0].address_string(), call.args[1] % call.args[2:]) for call in self.log.call_args_list]
+    def lines(self, n):
+        """The first n log lines. A request is logged after its response is sent,
+        so the client can have its answer before the line is written."""
+        deadline = time.monotonic() + 5
+        while len(self.log.call_args_list) < n and time.monotonic() < deadline:
+            time.sleep(0.01)
+        return [(call.args[0].address_string(), call.args[1] % call.args[2:]) for call in self.log.call_args_list][:n]
 
     def test_one_line_per_request_with_client_method_tool_and_status(self):
         self.post(_call(), {**JSON, "X-Forwarded-For": "198.51.100.1, 203.0.113.9 "})
         self.request("GET", "/nowhere")
-        (client, first), (_, second) = self.lines()
+        (client, first), (_, second) = self.lines(2)
         self.assertEqual(client, "203.0.113.9")
         self.assertRegex(first, r"^POST /mcp tools/call echo 200 \d+ms$")
         self.assertRegex(second, r"^GET /nowhere - - 404 \d+ms$")
@@ -304,7 +309,7 @@ class Logging(ServerTest):
     def test_no_bodies_or_header_values_in_the_log(self):
         self.post(_call(station="secret-station"), {**JSON, "Origin": "https://secret.example"})
         self.post(b"{secret", JSON)
-        text = " ".join(line for _, line in self.lines())
+        text = " ".join(line for _, line in self.lines(2))
         self.assertNotIn("secret", text)
         self.assertIn(" - - 400 ", text)
 
