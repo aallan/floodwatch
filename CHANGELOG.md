@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - The MCP server's design moves to `docs/mcp-server-design.md`, rewritten as a record of how the server is built and why, and linked from the README. The build plan that sat beside it is gone; it served the build, not readers.
 
 ### Fixed
+- The legend's entry for tidal gauges reads "Tidal level", not "Tidal level (m AOD)": Braunton reads in metres at the gauge, and each popup gives the gauge's own unit.
 - Braunton, on the River Caen, is drawn as a tidal gauge. The Environment Agency publishes its readings as river stage rather than tidal level, but they rise and fall with each tide, and the Agency names the river "River Caen (Tidal)". A stage gauge on a river named as tidal is now a tidal gauge.
 - The gauge at North Tawton North Street sits on water OpenStreetMap doesn't map, most likely a culvert under the town, so no stream was drawn for it. A gauge with no mapped water within 50 m now takes the nearest stream within 300 m, provided no river is that close, and the unnamed stream above North Tawton is drawn with the rivers.
 - In a short window, such as one with a weather warning banner, the map opened with Barnstaple and the estuary behind the legend: where the catchment only fits a zoom level out, the map stays at the closer zoom and now centres the catchment beside the legend, not in the middle of the whole map.

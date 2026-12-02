@@ -872,7 +872,7 @@ const FloodMap = (() => {
           <span class="key-pair"><span class="swatch gauge-swatch level" style="--c: var(--gauge-approach)"></span>near top of range</span>
           <span class="key-pair"><span class="swatch gauge-swatch level" style="--c: var(--gauge-high)"></span>above range</span>
         </div>
-        ${item('tidal', 'gauge-swatch tidal', '--gauge-tidal', 'Tidal level (m AOD)', '<span class="count" id="legend-count-tidal"></span>')}
+        ${item('tidal', 'gauge-swatch tidal', '--gauge-tidal', 'Tidal level', '<span class="count" id="legend-count-tidal"></span>')}
         ${item('rain', 'gauge-swatch rain', '--gauge-rain', 'Rain in the last hour (mm)', '<span class="count" id="legend-count-rain"></span>')}
         <div class="legend-key"><span class="key-pair"><span class="cluster-key">3</span>gauges grouped together: zoom in</span></div>
         <div class="legend-key" aria-label="Trend badges on river and tidal gauges">
