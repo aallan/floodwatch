@@ -14,7 +14,7 @@ id,label,lat,lon,river,type,rloi,measure_id
 50114,Collard Bridge,51.09997,-4.01,River Yeo,level,3128,50114-level-stage-i-15_min-m
 50115,Woodleigh,50.97306,-3.9097,River Mole,level,3127,50115-level-stage-i-15_min-m
 50119,Taw Bridge,50.84546,-3.88625,River Taw,level,3123,50119-level-stage-i-15_min-m
-50124,Braunton,51.10053,-4.16425,River Caen (Tidal),level,,50124-level-stage-i-15_min-m
+50124,Braunton,51.10053,-4.16425,River Caen (Tidal),tidal,,50124-level-stage-i-15_min-m
 50125,Chulmleigh,50.90777,-3.86365,Little Dart River,level,3118,50125-level-stage-i-15_min-m
 50126,Coney Gut,51.07318,-4.04128,Coney Gut,level,,50126-level-stage-i-15_min-mASD
 50130,Leehamford,51.14317,-3.89226,River Bray,level,,50130-level-stage-i-15_min-m
