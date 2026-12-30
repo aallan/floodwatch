@@ -36,6 +36,7 @@ SPILLING, QUIET, OFFLINE = 1, 0, -1
 # the catchment, and nearer to it than to any of its neighbours (the
 # Torridge, Barnstaple Bay, the Exmoor coast and the rest), counts as the Taw's.
 EDGE_M = 1000
+CLOCK_SLACK = 300           # an update time may run this far ahead of our clock
 RECENT = 48 * 3600          # 'spilled recently' window
 HISTORY_WINDOW = 30 * 86400
 
@@ -232,6 +233,9 @@ def at_works(asset_type):
 
 
 def summary(con, now=None):
+    """The overflows and their states. `updated` is the feed's own latest
+    update to any of them: it can go on answering with old data, so
+    `generated`, when it was read, doesn't show how old the states are."""
     now = int(now or time.time())
     rows = con.execute("""
         SELECT o.*, (SELECT MAX(COALESCE(e.ended, CASE WHEN o.status = ? THEN ?
@@ -252,7 +256,9 @@ def summary(con, now=None):
         if r["last_end"] is not None and r["status"] != SPILLING:
             entry["last_end"] = r["last_end"]
         out.append(entry)
-    return {"generated": now, "overflows": out}
+    # A time in the future would hide a feed that has stopped.
+    updated = max((r["last_seen"] for r in rows if r["last_seen"] and r["last_seen"] <= now + CLOCK_SLACK), default=None)
+    return {"generated": now, "updated": updated, "overflows": out}
 
 
 def write_summary(con, now=None):

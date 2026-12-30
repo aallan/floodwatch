@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ## [Unreleased]
 
 ### Added
+- `storm_overflows` on the MCP server gives `updated`, South West Water's own latest update, and `delayed`, true when that is more than two hours old.
 - `/api/health`, which says whether each feed's data is arriving, whether the nightly archive and weekly map rebuild are up to date, and the headline figures, for a status page to read. It goes by the age of the data, so it notices a feed that still answers but has stopped updating.
 - `make data-refresh`, which downloads the map overlays' sources again where the cached copy is more than a day old, as `make data` used to. The weekly `floodwatch-data` service runs it.
 - `scripts/level_chart.py`, which draws one gauge's level today, from midnight to its latest reading, as an SVG chart from the live site, with levels of your choice marked across it. It uses only the standard library and stands alone, so it can be downloaded and run by itself.
@@ -17,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - The MCP server's design moves to `docs/mcp-server-design.md`, rewritten as a record of how the server is built and why, and linked from the README. The build plan that sat beside it is gone; it served the build, not readers.
 
 ### Fixed
+- Storm overflows are no longer shown as spilling now when South West Water's feed has stopped updating, as it did on 30 December 2026 while still answering. After two hours without an update the map fades them, the legend says since when, popups give the state as last reported, and an open spill's length stops growing.
 - The legend's entry for tidal gauges reads "Tidal level", not "Tidal level (m AOD)": Braunton reads in metres at the gauge, and each popup gives the gauge's own unit.
 - Braunton, on the River Caen, is drawn as a tidal gauge. The Environment Agency publishes its readings as river stage rather than tidal level, but they rise and fall with each tide, and the Agency names the river "River Caen (Tidal)". A stage gauge on a river named as tidal is now a tidal gauge.
 - The gauge at North Tawton North Street sits on water OpenStreetMap doesn't map, most likely a culvert under the town, so no stream was drawn for it. A gauge with no mapped water within 50 m now takes the nearest stream within 300 m, provided no river is that close, and the unnamed stream above North Tawton is drawn with the rivers.

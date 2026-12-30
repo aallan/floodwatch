@@ -582,8 +582,26 @@ const StationPopup = (() => {
     return `${h.toLocaleString('en-GB', { maximumFractionDigits: h < 10 ? 1 : 0 })} h`;
   }
 
+  // South West Water's feed can go on answering with old data. Its overflows
+  // are normally updated every quarter of an hour or so; after two hours their
+  // states are the last known, and are worded so. asOf is set on each by
+  // map.js when the feed is late.
+  const OVERFLOW_LATE = 2 * 3600;
+  function overflowsLate(data, now = Date.now() / 1000) {
+    return data.updated && now - data.updated > OVERFLOW_LATE ? data.updated : null;
+  }
+  function overflowState(o) {
+    if (o.asOf && o.state === 'spilling') return 'Spilling when last reported';
+    if (o.asOf && o.state === 'quiet') return 'Not spilling when last reported';
+    return OVERFLOW_STATE[o.state] || '';
+  }
+  // When a spill still open is counted up to: now, or the overflow's last
+  // report if that's old, so a feed that has stopped doesn't lengthen it.
+  const openUntil = (lastSeen, now) => (lastSeen && now - lastSeen > OVERFLOW_LATE ? lastSeen : now);
+
   // One line for tooltips.
   function overflowSummary(o) {
+    if (o.asOf && o.state === 'spilling') return `spilling when last reported, ${fmtTime(o.asOf)}`;
     if (o.state === 'spilling') return o.since ? `spilling since ${fmtTime(o.since)}` : 'spilling now';
     if (o.state === 'offline') return 'monitor offline';
     if (o.last_end) return `last spill ended ${fmtAgo(o.last_end)}`;
@@ -591,7 +609,7 @@ const StationPopup = (() => {
   }
 
   // The last 30 days as a strip, one bar per spill.
-  function spillStrip(host, events, now) {
+  function spillStrip(host, events, now, until = now) {
     const from = now - 30 * 86400;
     const SW = 320, SH = 46, L = 4, R = 4, T = 6, B = 16;
     const svg = el('svg', { viewBox: `0 0 ${SW} ${SH}`, class: 'stn-chart', role: 'img',
@@ -603,7 +621,7 @@ const StationPopup = (() => {
       el('text', { x: x(t), y: SH - 4, 'text-anchor': 'middle', class: 'stn-axis' }, svg).textContent = tickLabel(t, 28);
     }
     for (const [start, end] of events) {
-      const x1 = x(start), x2 = x(end || now);
+      const x1 = x(start), x2 = x(end || until);
       el('rect', { x: x1, y: T, width: Math.max(1.5, x2 - x1), height: SH - T - B, class: 'cso-strip-bar' }, svg);
     }
     host.appendChild(svg);
@@ -657,7 +675,7 @@ const StationPopup = (() => {
     box.appendChild(sub);
     const state = node('div', `stn-pop-state cso-state is-${o.state}`);
     state.appendChild(node('span', 'stn-pop-dot'));
-    state.appendChild(document.createTextNode(OVERFLOW_STATE[o.state] || ''));
+    state.appendChild(document.createTextNode(overflowState(o)));
     const when = o.state === 'spilling' || o.state === 'offline'
       ? (o.since ? ` · since ${fmtTime(o.since)}` : '')
       : (o.last_end ? ` · last spill ended ${fmtAgo(o.last_end)}` : '');
@@ -674,7 +692,8 @@ const StationPopup = (() => {
       if (d.asset_type) sub.textContent = [o.water, spellOut(d.asset_type)].filter(Boolean).join(' · ');
       const now = Math.floor(Date.now() / 1000);
       const from = now - 30 * 86400;
-      const hours = d.events.reduce((sum, [s, e]) => sum + (Math.min(e || now, now) - Math.max(s, from)) / 3600, 0);
+      const until = openUntil(d.last_seen, now);
+      const hours = d.events.reduce((sum, [s, e]) => sum + (Math.min(e || until, now) - Math.max(s, from)) / 3600, 0);
 
       body.appendChild(node('div', 'cso-head', 'Last 30 days'));
       const stats = node('div', 'cso-stats');
@@ -683,7 +702,7 @@ const StationPopup = (() => {
       stats.appendChild(node('span', 'stn-pop-value', fmtHours(hours)));
       stats.appendChild(node('span', 'stn-pop-note', 'spilling'));
       body.appendChild(stats);
-      spillStrip(body, d.events, now);
+      spillStrip(body, d.events, now, until);
       if (d.log_started && d.log_started > from) {
         body.appendChild(node('div', 'stn-pop-key', `Spills recorded here since ${fmtDay(d.log_started)}; earlier ones in this window aren't included.`));
       }
@@ -708,9 +727,9 @@ const StationPopup = (() => {
   }
 
   return {
-    open, summary, invalidate, openOverflow, overflowSummary, overflowName,
+    open, summary, invalidate, openOverflow, overflowSummary, overflowName, overflowsLate, fmtTime,
     // The chart arithmetic and formatting, for tests/js.
     _internals: { STATE_TEXT, niceTicks, niceScale, levelAxis, timeTicks, monthTicks, tickLabel, rainBuckets, fmtValue, fmtFlow,
-      dailyMeans, spellOut },
+      dailyMeans, spellOut, overflowState, openUntil },
   };
 })();

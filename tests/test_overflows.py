@@ -98,6 +98,14 @@ class Summaries(DBTestCase):
         self.assertNotIn("works", out["NOW"])
         self.assertNotIn("last_end", out["NOW"])
 
+    def test_updated_is_the_feeds_own_latest_time(self):
+        self.assertIsNone(overflows.summary(self.con, NOW)["updated"])
+        for oid, seen in (("A", NOW - 13 * H), ("B", NOW - 12 * H), ("C", NOW + 24 * H), ("D", None)):
+            self.add_overflow(oid)
+            self.con.execute("UPDATE overflows SET last_seen = ? WHERE id = ?", (seen, oid))
+        out = overflows.summary(self.con, NOW)
+        self.assertEqual((out["generated"], out["updated"]), (NOW, NOW - 12 * H))
+
     def test_an_overflow_never_polled_is_left_out(self):
         self.add_overflow("NEW", status=None)
         self.assertEqual(overflows.summary(self.con, NOW)["overflows"], [])
