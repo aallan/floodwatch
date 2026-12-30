@@ -9,7 +9,7 @@ from functools import partial
 from unittest import mock
 
 import serve
-from monitor import forecast
+from monitor import forecast, health
 from tests.support import DBTestCase
 
 
@@ -94,6 +94,21 @@ class Static(Server):
 
     def test_head_on_the_api_is_refused(self):
         self.assertEqual(self.request("/api/stations/A/readings", "HEAD")[0], 405)
+
+
+class Health(Server):
+    def test_answers_200_whatever_the_state(self):
+        status, r, body = self.request("/api/health")
+        self.assertEqual((status, r.getheader("Content-Type")), (200, "application/json"))
+        self.assertEqual(json.loads(body)["app"], "Floodwatch")
+
+    def test_a_failure_is_unknown_and_says_nothing_of_the_cause(self):
+        with mock.patch.object(health, "report", side_effect=RuntimeError("/srv/secret")), \
+                mock.patch.object(serve.ea, "log") as log:
+            status, _, body = self.request("/api/health")
+        self.assertEqual((status, json.loads(body)["status"]), (200, "unknown"))
+        self.assertNotIn(b"secret", body)
+        log.assert_called_once()
 
 
 class Readings(Server):
