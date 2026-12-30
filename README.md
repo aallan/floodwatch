@@ -342,6 +342,12 @@ Once a day the poller lists the Environment Agency's level and rainfall stations
 
 A gauge whose newest reading is more than 15 minutes past what the database holds has missed some, because the server was down or because the gauge uploads in batches, so its readings are fetched from the last one held. A gauge's history is fetched from `/api/stations/<id>/readings` only when its popup opens. Up to 28 days the chart gets every reading; over a longer range, or all time, the readings are put into buckets of an hour or more, enough that the chart has no more than 3,000 points, keeping each bucket's highest level or its total rain. `/api/stations/<id>/readings.csv` returns every reading at full resolution.
 
+### Health
+
+`/api/health` says whether Floodwatch is doing its job, for a status page to read. It checks the age of each feed's data, the stored readings, the nightly archive, the weekly map overlays, and disk space, and gives the headline figures with each marked if its data is late. The status is `bad` only when the poller has stopped updating everything; a late source is a `warn`. Where a feed dates its own data, that date counts as well as when it was fetched, because a feed can go on answering with old data.
+
+It always answers 200, with any trouble described in the body. It is public, so it leaves out paths, versions, sizes, and error text.
+
 ### Storm overflows
 
 South West Water's feed reports each overflow's current state and only its latest spill, so the spill log is built up by polling. Every 5 minutes the poller reads all of South West Water's overflows in one request and, for each of the catchment's, compares the latest spill with the last one logged:
@@ -374,7 +380,7 @@ On a day like this one, after a wet week the model missed, the measured flow was
 
 `make test` runs both suites, `stdmcp/`'s among them. They use only Python's `unittest` and Node's built-in test runner, so there's nothing to install beyond Python and Node.
 
-The 391 Python tests, 287 of Floodwatch's and 104 of `stdmcp/`'s, cover the poller, the gauges and their states, the spill log, and the archive's export, restore, and nightly push. They cover the history buckets and the CSV download, which positions belong to the catchment, and the overlay builder's outline tracing, river naming, gap filling, the Taw's mouth, the gauged streams, and the national parks. They also cover the warnings, the drought report, power cuts, the forecasts and their scaling, the MCP server's tools, and the server's endpoints and headers. Each test runs against a temporary database, with every outside service replaced by a fixed response. Several of those responses are trimmed copies of real ones, in `tests/fixtures/`.
+The 425 Python tests, 321 of Floodwatch's and 104 of `stdmcp/`'s, cover the poller, the gauges and their states, the spill log, and the archive's export, restore, and nightly push. They cover the history buckets and the CSV download, which positions belong to the catchment, and the overlay builder's outline tracing, river naming, gap filling, the Taw's mouth, the gauged streams, and the national parks. They also cover the warnings, the drought report, power cuts, the forecasts and their scaling, the MCP server's tools, the server's endpoints and headers, and what the health report says of late, stopped, and damaged data. Each test runs against a temporary database, with every outside service replaced by a fixed response. Several of those responses are trimmed copies of real ones, in `tests/fixtures/`.
 
 The 26 JavaScript tests load the page's scripts into a sandbox. They check that a marker shows the state the server gives it and that its popup has words for that state, the number on a gauge, and what a cluster shows. They check the chart arithmetic, which covers axes, ticks, hourly rain, tooltips, and daily measured flow. They check the spelt-out overflow names, the wording of the warning banner and the drought tag, the power cut popups, and the Agents tab's route.
 
@@ -396,6 +402,7 @@ monitor/weather.py         Met Office weather warnings for Devon
 monitor/drought.py         Environment Agency drought status and hosepipe bans
 monitor/powercuts.py       NGED's live power cuts in the catchment
 monitor/radar.py           RainViewer's list of rain radar frames, into radar.json
+monitor/health.py          what /api/health says: whether the data is arriving
 monitor/forecast.py        rain and river flow forecasts, and measured flow
 monitor/net.py             HTTP requests with a time limit on the whole answer
 monitor/cache.py           popup data fetched on demand, with an in-memory cache

@@ -21,7 +21,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from monitor import db, forecast, history, overflows, poll, radar
+from monitor import db, ea, forecast, health, history, overflows, poll, radar
 
 SITE = Path(__file__).resolve().parent / "site"
 
@@ -103,6 +103,14 @@ class Handler(SimpleHTTPRequestHandler):
         # /api/version: the version running
         if parts == ["api", "version"]:
             return self.send_json({"version": VERSION})
+        # /api/health: whether the data is arriving, for a status page. It
+        # always answers 200, and says what's wrong in the body.
+        if parts == ["api", "health"]:
+            try:
+                return self.send_json(health.report())
+            except Exception as e:  # noqa: BLE001 - public: the reason goes to the log, not the answer
+                ea.log(f"health report failed: {type(e).__name__}: {e}")
+                return self.send_json(health.unavailable())
         # /api/overflows/<id>
         if len(parts) == 3 and parts[:2] == ["api", "overflows"] and STATION_ID.fullmatch(parts[2]):
             con = db.connect(read_only=True)
