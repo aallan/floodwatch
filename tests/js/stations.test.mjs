@@ -93,6 +93,23 @@ test('tooltip summaries', () => {
   assert.equal(overflowSummary({ state: 'spilling' }), 'spilling now');
 });
 
+test('overflows that have stopped updating are not called current', () => {
+  const { overflowsLate, overflowSummary } = StationPopup;
+  const { overflowState, openUntil } = StationPopup._internals;
+  const asOf = Date.UTC(2026, 11, 30, 0, 28) / 1000, H = 3600;
+  assert.equal(overflowsLate({ updated: asOf }, asOf + 2 * H), null);
+  assert.equal(overflowsLate({ updated: asOf }, asOf + 12 * H), asOf);
+  assert.equal(overflowsLate({ updated: null }, asOf), null);
+  assert.match(overflowSummary({ state: 'spilling', since: asOf - H, asOf }), /^spilling when last reported, .*00:28$/);
+  assert.equal(overflowState({ state: 'spilling', asOf }), 'Spilling when last reported');
+  assert.equal(overflowState({ state: 'spilling', asOf: null }), 'Spilling now');
+  assert.equal(overflowState({ state: 'offline', asOf }), 'Monitor offline');
+  // An open spill is counted up to the last report, not up to now.
+  assert.equal(openUntil(asOf, asOf + 12 * H), asOf);
+  assert.equal(openUntil(asOf, asOf + H), asOf + H);
+  assert.equal(openUntil(null, asOf), asOf);
+});
+
 test('measured flow is averaged by day, for days with enough readings', () => {
   const { dailyMeans } = StationPopup._internals;
   const day = utc(2026, 10, 1);

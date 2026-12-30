@@ -4,6 +4,7 @@ import json
 import re
 import unittest
 from pathlib import Path
+from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 import stdmcp
@@ -409,6 +410,18 @@ class ToolTests(unittest.TestCase):
         r = self.call("storm_overflows", state="spilling")
         self.assertEqual([o["id"] for o in r["overflows"]], ["SBB00054"])
         self.assertEqual(r["counts"]["quiet"], 1)  # counts are over them all
+
+    def test_storm_overflows_say_when_the_feed_has_stopped_updating(self):
+        updated = load("overflows.json")["updated"]
+        for args in ({}, {"overflow_id": "SBB00054"}):
+            for age, delayed in ((7200, False), (7201, True)):
+                self.now = updated + age
+                r = self.call("storm_overflows", **args)
+                self.assertEqual((r["updated"], r["delayed"]), ("2026-11-23T20:00:00+00:00", delayed))
+        old = {k: v for k, v in load("overflows.json").items() if k != "updated"}
+        with mock.patch.object(self.site, "json", return_value=old):
+            r = self.call("storm_overflows")
+        self.assertEqual((r["updated"], r["delayed"]), (None, True))
 
     def test_storm_overflow_detail(self):
         r = self.call("storm_overflows", overflow_id="SBB00054")

@@ -487,6 +487,7 @@ body.map-mode footer { display: none; }
     font-size: 0.7rem; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.04em;
     margin: 0.35rem 0 0.2rem;
 }
+.legend-late { font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin: 0 0 0.2rem; }
 .legend-group {
     display: block; width: 100%; background: none; border: none; font-family: inherit;
     text-align: left; cursor: pointer; padding: 0 0.1rem; border-radius: 4px;
@@ -708,6 +709,8 @@ footer { width: 100%; padding: 0 2rem 1.5rem; }
 .cso.is-spilling { background: #5b2a8a; box-shadow: 0 0 0 3px rgba(91, 42, 138, 0.28), 0 1px 4px rgba(0, 0, 0, 0.4); }
 .cso.is-recent { background: #9b6cc4; }
 .cso.is-offline { background: transparent; border-color: #888; box-shadow: none; }
+/* The last known state, once South West Water's feed has stopped updating */
+.cso.is-late, .ccluster.is-late { opacity: 0.6; }
 
 .swatch.cso-swatch::before { left: 6px; right: auto; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
 .legend-item.off .swatch.cso-swatch::before { opacity: 0.3; }

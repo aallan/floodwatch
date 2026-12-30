@@ -529,7 +529,7 @@ const FloodMap = (() => {
     const spilling = overflows.filter(o => o.state === 'spilling').length;
     return L.divIcon({
       className: '', iconSize: [32, 32], iconAnchor: [16, 16],
-      html: `<span class="ccluster${spilling ? ' is-spilling' : ''}">${overflows.length}</span>`,
+      html: `<span class="ccluster${spilling ? ' is-spilling' : ''}${overflows.some(o => o.asOf) ? ' is-late' : ''}">${overflows.length}</span>`,
     });
   }
 
@@ -552,7 +552,7 @@ const FloodMap = (() => {
     gaugeCluster.on('clustermouseover', e => clusterTip(e, m => m.station &&
       `${m.station.name}: ${gaugeText(m.station)}${m.station.kind === 'rain' ? ' mm' : ' m'}`));
     csoCluster.on('clustermouseover', e => clusterTip(e, m => m.overflow &&
-      `${StationPopup.overflowName(m.overflow)}${m.overflow.state === 'spilling' ? ' (spilling)' : ''}`));
+      `${StationPopup.overflowName(m.overflow)}${m.overflow.state === 'spilling' ? (m.overflow.asOf ? ' (spilling when last reported)' : ' (spilling)') : ''}`));
   }
 
   const liveGroups = { level: new ClusterPart(() => gaugeCluster), tidal: new ClusterPart(() => gaugeCluster),
@@ -619,14 +619,17 @@ const FloodMap = (() => {
     }
     Object.values(csoGroups).forEach(g => g.clearLayers());
     const counts = { now: 0, recent: 0, quiet: 0 };
+    const asOf = StationPopup.overflowsLate(data);
+    showOverflowsLate(asOf);
     for (const o of data.overflows) {
+      o.asOf = asOf;
       const group = CSO_GROUP[o.state];
       if (!group) continue;
       counts[group]++;
       // A 32 px tap target round the visible dot.
       const icon = L.divIcon({
         className: '', iconSize: [32, 32], iconAnchor: [16, 16],
-        html: `<span class="cso is-${esc(o.state)}${o.works ? ' is-works' : ''}"></span>`,
+        html: `<span class="cso is-${esc(o.state)}${o.works ? ' is-works' : ''}${asOf ? ' is-late' : ''}"></span>`,
       });
       const marker = L.marker([o.lat, o.lon], { icon, title: StationPopup.overflowName(o), riseOnHover: true, pane: 'overflows',
         zIndexOffset: group === 'now' ? 300 : group === 'recent' ? 200 : 100 });
@@ -640,6 +643,16 @@ const FloodMap = (() => {
     setCount('csoNow', counts.now);
     setCount('csoRecent', counts.recent);
     setCount('csoQuiet', counts.quiet);
+  }
+
+  // When the feed has stopped updating, the legend says since when, and
+  // doesn't call its spills current.
+  function showOverflowsLate(asOf) {
+    const note = document.getElementById('legend-cso-late');
+    if (!note) return;
+    note.hidden = !asOf;
+    note.textContent = asOf ? `Not updated since ${StationPopup.fmtTime(asOf)}` : '';
+    $('[data-key="csoNow"] .legend-label').textContent = asOf ? 'Spilling at last report' : 'Spilling now';
   }
 
   function loadOverflows() {
@@ -881,6 +894,7 @@ const FloodMap = (() => {
           <span class="key-pair"><span class="trend-key is-steady"></span>steady</span>
         </div>
         ${title('overflows', 'Storm overflows')}
+        <div class="legend-late" id="legend-cso-late" role="status" hidden></div>
         ${item('csoNow', 'cso-swatch is-spilling', '--cso', 'Spilling now', '<span class="count" id="legend-count-csoNow"></span>')}
         ${item('csoRecent', 'cso-swatch is-recent', '--cso-recent', 'Spilled in last 48 h', '<span class="count" id="legend-count-csoRecent"></span>')}
         ${item('csoQuiet', 'cso-swatch is-quiet', '--cso-quiet', 'Quiet or offline', '<span class="count"><span id="legend-cso-quiet-hint">zoom in · </span><span id="legend-count-csoQuiet"></span></span>')}

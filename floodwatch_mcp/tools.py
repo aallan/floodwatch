@@ -24,6 +24,7 @@ OVERFLOW_STATES = ["spilling", "recent", "quiet", "offline"]
 OVERFLOW_STATUS = {1: "spilling", 0: "quiet", -1: "offline"}
 REQUESTED = "when the forecast was requested"  # forecasts carry no fetch time of their own
 STALE_AFTER = 3 * 3600  # as monitor/live.py: a gauge whose last reading is older is stale
+OVERFLOWS_DELAYED_AFTER = 2 * 3600  # as the site's legend: older overflow states are the last known
 DELAYED_AFTER = 3600    # as the site's header: readings older than this are "(delayed)"
 MET_OFFICE_LINK = re.compile(r"^https://(www|weather)\.metoffice\.gov\.uk/")  # as site/js/weather.js
 
@@ -226,6 +227,8 @@ def make_tools(site: Site, clock=time.time) -> tuple:
 
     def storm_overflows(state=None, overflow_id=None):
         data = site.json("/data/overflows.json")
+        updated = data.get("updated")
+        delayed = updated is None or clock() - updated > OVERFLOWS_DELAYED_AFTER
         if overflow_id:
             summary = next((o for o in data["overflows"] if o["id"] == overflow_id), None)
             if summary is None:
@@ -235,7 +238,7 @@ def make_tools(site: Site, clock=time.time) -> tuple:
             except NotFound:
                 raise ToolError(f"No overflow with ID {overflow_id}. storm_overflows without arguments "
                                 "lists them.") from None
-            return {"generated": iso(data["generated"]),
+            return {"generated": iso(data["generated"]), "updated": iso(updated), "delayed": delayed,
                     "attribution": f"{text.OVERFLOWS} {text.OVERFLOW_ANNUAL}",
                     "overflow": {
                         "id": d["id"], "name": d.get("name"), "asset_type": d.get("asset_type"),
@@ -250,7 +253,8 @@ def make_tools(site: Site, clock=time.time) -> tuple:
                 "at_works": bool(o.get("works")), "since": iso(o.get("since")),
                 "last_spill_ended": iso(o.get("last_end"))}
                for o in data["overflows"] if state is None or o["state"] == state]
-        return {"generated": iso(data["generated"]), "attribution": text.OVERFLOWS, "counts": counts,
+        return {"generated": iso(data["generated"]), "updated": iso(updated), "delayed": delayed,
+                "attribution": text.OVERFLOWS, "counts": counts,
                 "overflows": out}
 
     # ---------------------------------------------------------------- the rest
@@ -319,7 +323,9 @@ def make_tools(site: Site, clock=time.time) -> tuple:
         Tool("storm_overflows", "Storm overflows",
              "Lists storm overflows and whether each is spilling, spilled in the last 48 hours, quiet, or offline, "
              "or gives one overflow's spills over the past 30 days and its yearly totals. Use it for questions "
-             "about sewage spills into rivers. Counts cover all overflows, whatever the filter.",
+             "about sewage spills into rivers. Counts cover all overflows, whatever the filter. updated is South West "
+             "Water's own latest update; when delayed is true it is over two hours old, so the states are the "
+             "last known, not current.",
              _schema({"state": {"type": "string", "enum": OVERFLOW_STATES,
                                 "description": "Only overflows in this state."},
                       "overflow_id": _id("One overflow's ID, from the list, for its detail.")}),
